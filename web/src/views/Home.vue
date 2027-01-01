@@ -1,7 +1,7 @@
 <template>
   <div class="home-container">
     <div class="bg-placeholder"></div>
-    <video v-if="shouldShowVideo" class="bg-video" :class="{ 'fade-in': isBgLoaded }" :src="customBackground" autoplay loop muted playsinline webkit-playsinline preload="auto" ref="bgVideoRef" @canplay="onVideoCanPlay" @loadeddata="onVideoLoadedData" @error="onVideoError" @ended="onVideoEnded" :poster="transparentPixel"></video>
+    <video v-if="shouldShowVideo" class="bg-video" :class="{ 'fade-in': isBgLoaded }" :src="customBackground" autoplay loop muted playsinline webkit-playsinline preload="auto" ref="bgVideoRef" @canplay="onVideoCanPlay" @canplaythrough="onVideoCanPlay" @playing="onVideoPlaying" @loadeddata="onVideoLoadedData" @error="onVideoError" @ended="onVideoEnded" :poster="transparentPixel"></video>
     <img v-show="false" ref="bgImageRef" crossorigin="anonymous" />
     <div v-if="shouldShowImage" class="bg-image" :class="{ 'fade-in': isBgLoaded }" :style="customBackground ? { backgroundImage: `url('${customBackground}')` } : {}"></div>
     
@@ -167,76 +167,65 @@ function onVideoError() {
     return;
   }
   v.dataset.retryCount = parseInt(v.dataset.retryCount) + 1;
-  
-  v.load();
-  setTimeout(() => {
-    if (!document.hidden && v) {
-      v.play().catch(() => {});
-    }
-  }, 500);
+  setTimeout(() => { attemptPlay(); }, 800);
 }
 
-function onVideoEnded() { const v=bgVideoRef.value; if(v){v.currentTime=0; const p=v.play(); if(p&&p.catch)p.catch(()=>{videoFailed.value=true;});} }
+function onVideoEnded() { const v=bgVideoRef.value; if(v){ try{v.currentTime=0;}catch(e){} attemptPlay(); } }
+function onVideoPlaying() { isBgLoaded.value=true; needsInteraction.value=false; videoFailed.value=false; if(playRetryTimer){clearTimeout(playRetryTimer); playRetryTimer=null;} playRetryCount=0; }
 
-function attemptPlay() { 
-  const v = bgVideoRef.value; 
-  if(!v) return; 
-
-  v.muted = true; 
-
-  if (document.hidden) {
-    return;
-  }
-
-  const p = v.play(); 
+let playRetryTimer = null;
+let playRetryCount = 0;
+function prepareVideo(v) {
+  v.muted = true;
+  v.defaultMuted = true;
+  v.playsInline = true;
+  v.setAttribute('muted','');
+  v.setAttribute('playsinline','');
+  v.setAttribute('webkit-playsinline','');
+}
+function schedulePlayRetry(delay) {
+  if (playRetryTimer || playRetryCount >= 8) return;
+  playRetryCount++;
+  playRetryTimer = setTimeout(() => { playRetryTimer=null; attemptPlay(); }, delay);
+}
+function attemptPlay() {
+  const v = bgVideoRef.value;
+  if(!v || !isVideoBg.value || document.hidden) return;
+  prepareVideo(v);
+  if (!v.paused && !v.ended) { needsInteraction.value=false; return; }
+  const p = v.play();
   if(p && p.catch) {
     p.catch(err => {
-      if(err.name === 'NotAllowedError') {
+      if(err && err.name === 'NotAllowedError') {
+        // 被浏览器自动播放策略拦下：等用户触摸/点击时再试，不隐藏视频
         needsInteraction.value = true;
       } else {
-        if (!document.hidden) {
-          videoFailed.value = true;
-        }
+        // AbortError 等多为切后台/资源未就绪导致，稍后重试，不要判定失败
+        schedulePlayRetry(400);
       }
     });
-  } 
+  }
 }
 
 // 不再需要 forcePlay，已删除
 
 if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => { 
-    const v = bgVideoRef.value; 
-    if(!v) return; 
-
-    if(document.hidden) {
-      v.pause();
-    } 
-    else { 
-      if (isVideoBg.value) {
-        videoFailed.value = false; 
-        v.muted = true;
-        v.load();  // 强制重新加载，解决资源回收
-        const playPromise = v.play();
-        if (playPromise && playPromise.catch) {
-          playPromise.catch(err => {
-            if (err.name === 'NotAllowedError') {
-              needsInteraction.value = true;
-            } else {
-              setTimeout(() => {
-                if (v && !document.hidden) {
-                  v.load();
-                  v.play().catch(() => { videoFailed.value = true; });
-                }
-              }, 800);
-            }
-          });
-        }
-      } else {
-        v.play().catch(()=>{}); 
-      }
-    } 
+  const resumeVideo = () => {
+    if (document.hidden || !isVideoBg.value) return;
+    videoFailed.value = false;
+    playRetryCount = 0;
+    // 切回前台不要 v.load()：会重置资源，紧接着 play() 易被 iOS 打断
+    attemptPlay();
+    schedulePlayRetry(600);
+  };
+  document.addEventListener('visibilitychange', () => {
+    const v = bgVideoRef.value;
+    if(!v) return;
+    if(document.hidden) { v.pause(); }
+    else { resumeVideo(); }
   });
+  window.addEventListener('pageshow', resumeVideo);
+  window.addEventListener('focus', resumeVideo);
 }
 
 watch(customBackground, (newUrl) => {
@@ -371,17 +360,15 @@ onMounted(async()=>{
   await loadLocalWallpaper(); 
   
   // 利用任意一次用户交互激活自动播放
-  const activateOnce = () => {
+  const activateOnGesture = () => {
     const v = bgVideoRef.value;
-    if (v && isVideoBg.value) {
-      v.muted = true;
-      v.play().then(() => {
-        needsInteraction.value = false;
-      }).catch(() => {});
+    if (v && isVideoBg.value && v.paused) {
+      playRetryCount = 0;
+      attemptPlay();
     }
   };
-  ['click', 'touchstart'].forEach(evt => 
-    document.addEventListener(evt, activateOnce, { once: true })
+  ['click', 'touchstart', 'touchend'].forEach(evt =>
+    document.addEventListener(evt, activateOnGesture, { passive: true })
   );
   
   const res = await getMenus();
