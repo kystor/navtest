@@ -94,3 +94,27 @@ jobs:
           # 开启缓存机制，加快未来的打包速度
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # --- 第 5 步：通知 Render 拉取最新镜像并部署 ---
+      - name: Trigger Render deployment
+        if: github.event_name != 'pull_request' && steps.docker_meta.outputs.push_docker == 'true'
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          # 判断 Render 的 Deploy Hook URL 是否为空
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::warning::未配置 RENDER_DEPLOY_HOOK_URL，跳过 Render 部署。"
+            exit 0
+          fi
+
+          # 通知 Render 拉取最新镜像并部署，失败时自动重试
+          echo "🚀 Docker Hub 镜像推送成功，正在通知 Render 部署..."
+          curl -sS --fail \
+            --retry 3 \
+            --retry-delay 5 \
+            --output /dev/null \
+            --write-out "HTTP 状态码: %{http_code}\n" \
+            --request POST \
+            "$RENDER_DEPLOY_HOOK_URL" 2>/dev/null
+
+          echo "✅ 已成功触发 Render 部署。"
