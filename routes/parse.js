@@ -75,7 +75,28 @@ function fetchHtml(targetUrl) {
   });
 }
 
-// 智能链接解析路由：抓取目标网站标题和 favicon
+
+// 从 <meta> 标签里提取网站描述（description / og:description / twitter:description）
+function extractDescription(html) {
+  const metaTags = html.match(/<meta[^>]+>/gi) || [];
+  const wanted = ['description', 'og:description', 'twitter:description'];
+  for (const key of wanted) {
+    for (const tag of metaTags) {
+      const nameMatch = tag.match(/(?:name|property)=["']([^"']+)["']/i);
+      if (!nameMatch || nameMatch[1].toLowerCase() !== key) continue;
+      const contentMatch = tag.match(/content=["']([^"']*)["']/i);
+      if (contentMatch && contentMatch[1].trim()) {
+        return contentMatch[1]
+          .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+          .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ')
+          .replace(/\s+/g, ' ').trim().substring(0, 200);
+      }
+    }
+  }
+  return '';
+}
+
+// 智能链接解析路由：抓取目标网站标题、描述和 favicon
 router.get('/', async (req, res) => {
   const { url } = req.query;
   
@@ -97,7 +118,8 @@ router.get('/', async (req, res) => {
     if (!html) {
       return res.json({ 
         success: false, 
-        title: '', 
+        title: '',
+        desc: '',
         icon: parsed.origin + '/favicon.ico',
         message: '无法获取页面内容，使用默认图标' 
       });
@@ -141,11 +163,14 @@ router.get('/', async (req, res) => {
       icon = parsed.origin + '/favicon.ico';
     }
 
+    const desc = extractDescription(html);
     res.json({
       success: true,
       title: title || '',
+      desc: desc,
+      description: desc,
       icon: icon,
-      message: title ? '已自动获取标题和图标' : '已获取图标，标题需手动填写'
+      message: title ? '已自动获取标题、描述和图标' : '已获取图标，标题需手动填写'
     });
 
   } catch (err) {
@@ -160,6 +185,7 @@ router.get('/', async (req, res) => {
     res.json({
       success: false,
       title: '',
+      desc: '',
       icon: defaultIcon,
       message: '自动解析失败，请手动填写标题和图标链接'
     });

@@ -2,7 +2,8 @@
   <div class="card-manage">
     <div class="card-header">
       <div class="header-content">
-        <h2 class="page-title">管理网站导航卡片，支持主菜单和子菜单分类</h2>
+        <h2 class="page-title">网站卡片</h2>
+        <p class="page-subtitle">添加、搜索、排序和批量整理你的网站；添加时可直接填写网站描述。</p>
       </div>
       
       <div class="search-bar">
@@ -79,9 +80,10 @@
         </select>
       </div>
       <div class="add-row">
-        <input v-model="newCardTitle" placeholder="卡片标题 (留空可自动解析)" class="input flex-input" />
-        <input v-model="newCardUrl" placeholder="卡片链接" class="input flex-input" @blur="autoParseNewCard" />
-        <input v-model="newCardLogo" placeholder="Logo链接 (留空可自动解析)" class="input flex-input" />
+        <input v-model="newCardTitle" placeholder="网站标题（留空自动解析）" class="input flex-input" @keydown.enter="addCard" />
+        <input v-model="newCardUrl" placeholder="网站链接" inputmode="url" class="input flex-input" @blur="autoParseNewCard" @keydown.enter="addCard" />
+        <input v-model="newCardLogo" placeholder="Logo 链接（留空自动解析）" inputmode="url" class="input flex-input" @keydown.enter="addCard" />
+        <input v-model="newCardDesc" placeholder="网站描述（可选，如：AI 对话工具）" maxlength="200" class="input flex-input" @keydown.enter="addCard" />
         <button class="btn btn-add-fixed" @click="addCard" :disabled="isParsing">
           <svg v-if="!isParsing" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M12 5v14M5 12h14"/>
@@ -97,12 +99,12 @@
     </div>
 
     <div class="card-card">
-      <table class="card-table">
+      <table class="card-table" :class="{ 'with-menu': showSearchResults }">
         <thead>
           <tr>
             <th style="width: 40px; text-align: center;">
               <button class="checkbox-btn" @click="toggleAllSelection" :title="isAllSelected ? '取消全选' : '全选'">
-                <svg v-if="isAllSelected" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#399dff" stroke-width="2">
+                <svg v-if="isAllSelected" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4d7c0f" stroke-width="2">
                   <rect x="3" y="3" width="18" height="18" rx="2"/>
                   <path d="M9 12l2 2 4-4"/>
                 </svg>
@@ -136,9 +138,9 @@
         >
           <template #item="{ element }">
             <tr :class="{ 'selected-row': selectedCards.has(element.id) }">
-              <td class="checkbox-cell">
+              <td class="checkbox-cell col-check">
                 <button class="checkbox-btn" @click="toggleCardSelection(element.id)">
-                  <svg v-if="selectedCards.has(element.id)" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#399dff" stroke-width="2">
+                  <svg v-if="selectedCards.has(element.id)" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4d7c0f" stroke-width="2">
                     <rect x="3" y="3" width="18" height="18" rx="2"/>
                     <path d="M9 12l2 2 4-4"/>
                   </svg>
@@ -147,31 +149,31 @@
                   </svg>
                 </button>
               </td>
-              <td class="drag-handle" title="按住此处拖动进行排序">
+              <td class="drag-handle col-drag" title="按住此处拖动进行排序">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#999" stroke-width="2">
                   <path d="M3 6h18M3 12h18M3 18h18"/>
                 </svg>
               </td>
-              <td>
+              <td class="col-title">
                 <div class="card-title-cell">
                   <input v-model="element.title" @blur="updateCard(element)" class="table-input" placeholder="输入标题" />
                 </div>
               </td>
-              <td>
+              <td class="col-logo" data-label="Logo">
                 <div class="logo-cell">
                   <img :src="getLogo(element)" class="logo-preview" @error="handleLogoError" />
                   <input v-model="element.logo_url" @blur="updateCard(element)" class="table-input logo-input" placeholder="Logo链接" />
                 </div>
               </td>
-              <td><input v-model="element.url" @blur="updateCard(element)" class="table-input" placeholder="网页链接" /></td>
-              <td><input v-model="element.desc" @blur="updateCard(element)" class="table-input" placeholder="描述（可选）" /></td>
-              <td v-if="showSearchResults">
+              <td class="col-url" data-label="网址"><input v-model="element.url" @blur="updateCard(element)" class="table-input" placeholder="网页链接" /></td>
+              <td class="col-desc" data-label="描述"><input v-model="element.desc" @blur="updateCard(element)" class="table-input" placeholder="描述（可选）" /></td>
+              <td v-if="showSearchResults" class="col-menu" data-label="所属菜单">
                 <span class="menu-tag">
                   {{ element.menu_name }}
                   <span v-if="element.sub_menu_name"> / {{ element.sub_menu_name }}</span>
                 </span>
               </td>
-              <td style="text-align: center;">
+              <td class="col-actions" style="text-align: center;">
                 <button class="btn btn-danger btn-icon" @click="deleteCard(element.id)" title="删除">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
@@ -247,6 +249,7 @@ const selectedSubMenuId = ref('');
 const newCardTitle = ref('');
 const newCardUrl = ref('');
 const newCardLogo = ref('');
+const newCardDesc = ref('');
 const loading = ref(false);
 const isParsing = ref(false);
 const parseError = ref('');
@@ -353,20 +356,21 @@ function getSubMenuName(subMenuId) {
 }
 
 async function addCard() {
-  if (!newCardUrl.value) return;
-  await apiAddCard({ menu_id: selectedMenuId.value, sub_menu_id: selectedSubMenuId.value || null, title: newCardTitle.value || '', url: newCardUrl.value, logo_url: newCardLogo.value || '' });
-  newCardTitle.value = ''; newCardUrl.value = ''; newCardLogo.value = ''; parseError.value = ''; parseSuccess.value = ''; loadCards();
+  if (!newCardUrl.value.trim()) { parseError.value = '请先填写网站链接'; return; }
+  await apiAddCard({ menu_id: selectedMenuId.value, sub_menu_id: selectedSubMenuId.value || null, title: newCardTitle.value.trim(), url: newCardUrl.value.trim(), logo_url: newCardLogo.value.trim(), desc: newCardDesc.value.trim() });
+  newCardTitle.value = ''; newCardUrl.value = ''; newCardLogo.value = ''; newCardDesc.value = ''; parseError.value = ''; parseSuccess.value = ''; loadCards();
 }
 
 async function autoParseNewCard() {
   if (!newCardUrl.value.trim()) return;
-  if (newCardTitle.value.trim() && newCardLogo.value.trim()) return;
+  if (newCardTitle.value.trim() && newCardLogo.value.trim() && newCardDesc.value.trim()) return;
   isParsing.value = true; parseError.value = ''; parseSuccess.value = '';
   try {
     const res = await parseLink(newCardUrl.value.trim());
     if (res.data.success) {
       if (!newCardTitle.value.trim() && res.data.title) newCardTitle.value = res.data.title;
       if (!newCardLogo.value.trim() && res.data.icon) newCardLogo.value = res.data.icon;
+      if (!newCardDesc.value.trim() && (res.data.desc || res.data.description)) newCardDesc.value = res.data.desc || res.data.description;
       parseSuccess.value = res.data.message || '已自动填充';
       setTimeout(() => { parseSuccess.value = ''; }, 3000);
     } else {
@@ -414,109 +418,151 @@ async function handleBatchDelete() {
 </script>
 
 <style scoped>
-/* 核心容器与头部 */
-.card-manage { max-width: 1200px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; align-items: center; }
-.card-header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 16px; padding: 24px; margin-bottom: 20px; color: white; box-shadow: 0 8px 32px rgba(102, 126, 234, 0.3); width: 100%; text-align: center; box-sizing: border-box; }
-.header-content { margin-bottom: 15px; text-align: center; }
-.page-title { font-size: 1.5rem; font-weight: 700; margin: 0 0 8px 0; letter-spacing: -0.5px; }
+/* Card management redesign: ink panel header, lime accent, table becomes cards on mobile */
+.card-manage{--ink:#0c1628;--ink-2:#152642;--line:#dde3ec;--muted:#667085;--lime:#b7e356;--lime-soft:#eff7dc;--danger:#d92d20;
+  width:100%;max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:16px;
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
+*{box-sizing:border-box}
+.card-header{background:radial-gradient(520px 240px at 92% -30%,rgba(183,227,86,.32),transparent 62%),var(--ink);
+  border-radius:22px;padding:24px;color:#fff}
+.page-title{font-size:22px;font-weight:760;letter-spacing:-.015em;margin:0 0 6px}
+.page-subtitle{margin:0 0 20px;color:#aebdd2;font-size:14px;line-height:1.6}
+.search-bar{display:flex;gap:10px;max-width:640px}
+.search-input-wrapper{position:relative;flex:1;min-width:0}
+.search-icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#93a5bf;pointer-events:none}
+.search-input{width:100%;height:50px;padding:0 42px 0 42px;border-radius:14px;border:1px solid rgba(255,255,255,.22);
+  background:rgba(255,255,255,.09);color:#fff;font-size:15.5px}
+.search-input::placeholder{color:#93a5bf}
+.search-input:focus{outline:none;border-color:var(--lime);background:rgba(255,255,255,.14);box-shadow:0 0 0 4px rgba(183,227,86,.18)}
+.clear-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:38px;height:38px;background:none;border:none;color:#c3d0e4;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.card-header .search-btn{background:var(--lime);color:var(--ink);font-weight:720;flex-shrink:0}
+.card-header .search-btn:hover:not(:disabled){background:#c6ec7d}
+.search-result-tip{display:flex;align-items:center;gap:12px;margin-top:14px;font-size:14px;color:#dbe4f2}
+.clear-search-btn{background:none;border:none;color:var(--lime);text-decoration:underline;cursor:pointer;font-size:14px;padding:6px 2px}
 
-/* 搜索栏样式 */
-.search-bar { display: flex; gap: 10px; justify-content: center; margin-bottom: 15px; width: 100%; max-width: 500px; margin-left: auto; margin-right: auto; }
-.search-input-wrapper { position: relative; flex: 1; min-width: 0; }
-.search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #999; pointer-events: none; }
-.search-input { width: 100%; padding: 10px 36px 10px 36px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.15); color: white; font-size: 0.9rem; box-sizing: border-box; }
-.search-input::placeholder { color: rgba(255,255,255,0.7); }
-.search-input:focus { outline: none; border-color: white; background: rgba(255,255,255,0.25); }
-.clear-btn { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: rgba(255,255,255,0.7); cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center; }
-.search-btn { background: white; color: #667eea; flex-shrink: 0; white-space: nowrap; }
-.search-result-tip { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 0.9rem; color: rgba(255,255,255,0.9); }
-.clear-search-btn { background: none; border: none; color: white; text-decoration: underline; cursor: pointer; font-size: 0.85rem; }
+.batch-operations{background:var(--lime-soft);border:1px solid #d3e8a8;border-radius:16px;padding:14px 16px;
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.batch-info{display:flex;align-items:center;gap:9px;font-size:15px;flex-wrap:wrap}
+.btn-cancel-select{background:#fff;border:1px solid #b9d67e;color:var(--ink);min-height:38px;padding:0 12px;border-radius:10px;cursor:pointer;font-size:13.5px;display:inline-flex;align-items:center;gap:5px}
+.batch-actions{display:flex;gap:10px}
+.btn-move{background:var(--ink);color:#fff}
 
-/* 批量操作样式 */
-.batch-operations { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 12px; padding: 12px 20px; margin-bottom: 16px; width: 100%; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; }
-.batch-info { display: flex; align-items: center; gap: 8px; color: #4f46e5; font-size: 0.95rem; }
-.btn-cancel-select { background: none; border: 1px solid #4f46e5; color: #4f46e5; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; display: flex; align-items: center; gap: 4px; transition: all 0.2s; }
-.batch-actions { display: flex; gap: 10px; }
-.btn-move { background: #4f46e5; }
-.card-filter-add { background: white; border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; width: 100%; box-shadow: 0 2px 8px rgba(0,0,0,0.06); box-sizing: border-box; }
-.filter-row { display: flex; gap: 10px; margin-bottom: 12px; }
+.card-filter-add{background:#fff;border:1px solid var(--line);border-radius:20px;padding:18px}
+.filter-row{display:flex;gap:10px;margin-bottom:12px}
+.filter-row .input{flex:0 1 220px;min-width:0}
+.add-row{display:grid;grid-template-columns:minmax(130px,1fr) minmax(170px,1.25fr) minmax(130px,1fr) minmax(170px,1.25fr) auto;gap:10px;align-items:stretch}
+.input{width:100%;height:50px;padding:0 14px;border-radius:13px;border:1px solid var(--line);background:#f8fafc;
+  font-size:15px;color:var(--ink);transition:border-color .15s,box-shadow .15s,background .15s}
+.input::placeholder{color:#98a2b3}
+.input:focus{outline:none;border-color:var(--ink);background:#fff;box-shadow:0 0 0 4px var(--lime-soft)}
+.btn-add-fixed{background:var(--ink);color:#fff;white-space:nowrap;padding:0 20px;font-weight:700}
+.btn-add-fixed svg{color:var(--lime)}
+.parse-tip{font-size:13.5px;margin:12px 0 0;padding:10px 14px;border-radius:11px}
+.parse-tip.success{background:var(--lime-soft);color:#3f6212}
+.parse-tip.error{background:#fef3f2;color:var(--danger)}
+.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 
-/* ====================================================
-   新增网址输入框排版 (已优化为弹性均分排版)
-   ==================================================== */
-.add-row { 
-  display: flex; 
-  gap: 12px; /* 输入框之间的距离 */
-  margin-bottom: 12px; 
-  align-items: center; /* 保证三个框和按钮在同一高度对齐 */
-  width: 100%; /* 占满整个父容器宽度 */
+.card-card{background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.card-table{width:100%;border-collapse:collapse}
+.card-table th,.card-table td{padding:11px 12px;text-align:left;border-bottom:1px solid #edf0f5;vertical-align:middle}
+.card-table thead th{background:#f8fafc;color:var(--muted);font-size:12.5px;font-weight:650;letter-spacing:.02em}
+.card-table tbody tr{transition:background .12s}
+.card-table tbody tr:hover{background:#fbfcfe}
+.card-table tbody tr:last-child td{border-bottom:none}
+.selected-row{background:var(--lime-soft)!important}
+.drag-handle{cursor:grab;text-align:center;color:#98a2b3;user-select:none;-webkit-user-select:none;touch-action:none}
+.drag-handle:active{cursor:grabbing}
+.ghost,.sortable-drag,.sortable-chosen{opacity:.55;background:#f3f6ea!important;user-select:none!important;-webkit-user-select:none!important}
+.checkbox-cell{text-align:center}
+.checkbox-btn{background:none;border:none;cursor:pointer;padding:6px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px}
+.menu-tag{background:#eef2f7;color:#475467;padding:4px 9px;border-radius:999px;font-size:12.5px;white-space:nowrap}
+.table-input{width:100%;height:42px;padding:0 11px;border-radius:10px;border:1px solid transparent;background:transparent;
+  color:var(--ink);font-size:14.5px;transition:border-color .15s,background .15s,box-shadow .15s}
+.table-input:hover{border-color:var(--line)}
+.table-input:focus{outline:none;border-color:var(--ink);background:#fff;box-shadow:0 0 0 3px var(--lime-soft)}
+.logo-cell{display:flex;align-items:center;gap:9px}
+.logo-preview{width:34px;height:34px;border-radius:9px;object-fit:contain;background:#f3f6ea;border:1px solid var(--line);flex-shrink:0}
+.logo-input{flex:1;min-width:0}
+.empty-state{padding:56px 20px;text-align:center;color:#98a2b3}
+.empty-state p{margin:12px 0 0;font-size:15px}
+
+.btn{min-height:50px;padding:0 18px;border:none;border-radius:13px;background:var(--ink);color:#fff;cursor:pointer;
+  font-weight:650;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:background .15s,transform .15s,opacity .15s}
+.btn:hover:not(:disabled){background:var(--ink-2)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn-icon{width:40px;height:40px;min-height:40px;padding:0;border-radius:11px}
+.btn-danger{background:#fef3f2;color:var(--danger)}
+.btn-danger:hover:not(:disabled){background:var(--danger);color:#fff}
+.btn-secondary{background:#eef2f7;color:var(--ink)}
+.btn-secondary:hover:not(:disabled){background:#e2e8f2}
+.btn-primary{background:var(--ink);color:#fff}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(12,22,40,.56);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px}
+.modal{background:#fff;border-radius:22px;width:100%;max-width:440px;max-height:92dvh;overflow-y:auto;box-shadow:0 24px 56px rgba(12,22,40,.32)}
+.modal-header{display:flex;align-items:center;justify-content:space-between;padding:20px 22px 6px}
+.modal-header h3{margin:0;font-size:19px;font-weight:740}
+.modal-close{width:40px;height:40px;background:#f2f4f7;border:none;border-radius:11px;cursor:pointer;color:#475467;display:flex;align-items:center;justify-content:center}
+.modal-body{padding:16px 22px}
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-size:14px;font-weight:600;margin-bottom:7px}
+.move-preview{background:#f8fafc;border:1px solid var(--line);border-radius:13px;padding:13px 15px}
+.move-preview p{margin:0;font-size:14.5px;color:var(--muted)}
+.move-preview .target-preview{margin-top:5px;font-weight:700;color:var(--ink)}
+.modal-footer{display:flex;gap:11px;padding:6px 22px 22px}
+.modal-footer .btn{flex:1}
+
+@media (max-width:1080px){
+  .add-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .btn-add-fixed{grid-column:1/-1}
 }
-.flex-input {
-  flex: 1; /* 告诉浏览器，所有的框平均分配剩下的宽度空间 */
-  min-width: 0; /* 防止内容超出撑破布局，极其重要的小技巧 */
+@media (max-width:768px){
+  .card-manage{gap:12px}
+  .card-header{border-radius:18px;padding:19px 16px}
+  .page-title{font-size:19px}
+  .page-subtitle{font-size:13.5px;margin-bottom:16px}
+  .search-bar{max-width:none}
+  .search-input{height:52px;font-size:16px}
+  .search-btn{min-height:52px;padding:0 16px}
+  .card-filter-add{border-radius:18px;padding:14px}
+  .filter-row .input{flex:1}
+  .add-row{grid-template-columns:1fr;gap:10px}
+  .input{height:52px;font-size:16px}
+  .btn-add-fixed{min-height:54px;font-size:16px}
+  .batch-operations{flex-direction:column;align-items:stretch}
+  .batch-actions{display:grid;grid-template-columns:1fr 1fr}
+  .batch-actions .btn{min-height:50px;padding:0 10px}
+
+  /* Table becomes editable cards */
+  .card-card{background:transparent;border:none;border-radius:0;overflow:visible}
+  .card-table,.card-table tbody{display:block;width:100%}
+  .card-table thead{display:none}
+  .card-table tbody tr{display:grid;gap:10px;background:#fff;border:1px solid var(--line);border-radius:18px;
+    padding:12px;margin-bottom:12px;grid-template-columns:44px 44px minmax(0,1fr) 44px;
+    grid-template-areas:"check drag title actions" "logo logo logo logo" "url url url url" "desc desc desc desc"}
+  .card-table.with-menu tbody tr{grid-template-areas:"check drag title actions" "logo logo logo logo" "url url url url" "desc desc desc desc" "menu menu menu menu"}
+  .card-table td{display:block;min-width:0;padding:0;border-bottom:none}
+  .col-check{grid-area:check;display:flex!important;align-items:center;justify-content:center}
+  .col-drag{grid-area:drag;display:flex!important;align-items:center;justify-content:center;min-height:48px}
+  .col-title{grid-area:title}
+  .col-logo{grid-area:logo}
+  .col-url{grid-area:url}
+  .col-desc{grid-area:desc}
+  .col-menu{grid-area:menu}
+  .col-actions{grid-area:actions;display:flex!important;align-items:center;justify-content:center}
+  .col-logo::before,.col-url::before,.col-desc::before,.col-menu::before{
+    content:attr(data-label);display:block;font-size:12px;font-weight:600;color:var(--muted);margin:2px 0 5px 2px}
+  .checkbox-btn{width:44px;height:44px;padding:0}
+  .table-input{height:48px;font-size:16px;border-color:var(--line);background:#f8fafc;padding:0 13px}
+  .col-title .table-input{font-size:16.5px;font-weight:680;background:#fff;border-color:transparent;padding:0 6px}
+  .col-title .table-input:focus{border-color:var(--ink);padding:0 12px}
+  .logo-preview{width:40px;height:40px}
+  .btn-icon{width:44px;height:44px;min-height:44px}
+  .empty-state{background:#fff;border:1px solid var(--line);border-radius:18px}
+
+  .modal-overlay{align-items:flex-end;padding:0}
+  .modal{max-width:none;border-radius:22px 22px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+  .modal-footer .btn{min-height:52px}
 }
-.btn-add-fixed {
-  flex-shrink: 0; /* 保护按钮不被压缩 */
-  white-space: nowrap; /* 保护按钮里的字不换行 */
-}
-/* ==================================================== */
-
-/* 表格主体样式 */
-.card-card { background: white; border-radius: 16px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08); overflow: hidden; width: 100%; box-sizing: border-box; }
-.card-table { width: 100%; border-collapse: collapse; }
-.card-table th, .card-table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #e5e7eb; vertical-align: middle; }
-.card-table th { background: #f9fafb; font-weight: 600; color: #374151; font-size: 0.85rem; }
-
-/* 拖拽功能样式 */
-.drag-handle { cursor: grab; text-align: center; color: #999; user-select: none; -webkit-user-select: none; }
-.drag-handle:active { cursor: grabbing; }
-.ghost, .sortable-drag, .sortable-chosen { opacity: 0.5; background-color: #f3f4f6; user-select: none !important; -webkit-user-select: none !important; }
-
-.selected-row { background-color: #eef2ff !important; }
-.checkbox-cell { text-align: center; }
-.checkbox-btn { background: none; border: none; cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center; }
-.card-title-cell { display: flex; align-items: center; gap: 8px; }
-.menu-tag { background: #f3f4f6; color: #6b7280; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; }
-
-/* 基础输入框样式 */
-.input { padding: 10px 12px; border-radius: 8px; border: 1px solid #d0d7e2; background: #fff; font-size: 0.9rem; box-sizing: border-box; transition: all 0.2s; }
-.input.narrow { width: 140px; } /* 这个留给筛选下拉菜单用 */
-.input:focus { outline: none; border-color: #399dff; box-shadow: 0 0 0 3px rgba(57, 157, 255, 0.1); }
-.table-input { width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: #222; font-size: 0.9rem; transition: all 0.2s ease; box-sizing: border-box; }
-.table-input:focus { outline: none; border-color: #399dff; background: white; box-shadow: 0 0 0 2px rgba(57, 157, 255, 0.1); }
-
-/* Logo预览样式 */
-.logo-cell { display: flex; align-items: center; gap: 8px; }
-.logo-preview { width: 28px; height: 28px; border-radius: 6px; object-fit: contain; background: #f3f4f6; border: 1px solid #e5e7eb; flex-shrink: 0; }
-.logo-input { flex: 1; min-width: 0; }
-
-/* 提示信息与按钮样式 */
-.parse-tip { font-size: 0.8rem; margin-top: 8px; padding: 6px 12px; border-radius: 6px; text-align: center; }
-.parse-tip.success { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
-.parse-tip.error { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
-.spin { animation: spin 1s linear infinite; }
-@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-
-.btn { padding: 10px 16px; border: none; border-radius: 8px; background: #399dff; color: white; cursor: pointer; font-weight: 500; font-size: 0.9rem; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; }
-.btn:hover { background: #2d7dd2; transform: translateY(-1px); }
-.btn-icon { width: 32px; height: 32px; padding: 0; justify-content: center; border-radius: 6px; }
-.btn-danger { background: #ef4444; }
-.btn-danger:hover { background: #dc2626; }
-.btn-secondary { background: #e5e7eb; color: #374151; }
-.btn-primary { background: #4f46e5; }
-.empty-state { padding: 60px 20px; text-align: center; color: #9ca3af; }
-
-/* 弹出框样式 */
-.modal-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 20px; }
-.modal { background: white; border-radius: 16px; width: 100%; max-width: 420px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3); }
-.modal-header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid #e5e7eb; }
-.modal-close { background: none; border: none; cursor: pointer; color: #9ca3af; padding: 4px; }
-.modal-body { padding: 24px; }
-.form-group { margin-bottom: 16px; }
-.form-group label { display: block; font-size: 0.85rem; font-weight: 500; color: #374151; margin-bottom: 6px; }
-.form-group .input { width: 100%; }
-.move-preview { background: #f9fafb; border-radius: 8px; padding: 12px 16px; margin-top: 8px; }
-.move-preview p { margin: 0; font-size: 0.9rem; color: #6b7280; }
-.move-preview .target-preview { margin-top: 4px; font-weight: 600; color: #4f46e5; }
-.modal-footer { display: flex; gap: 12px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid #e5e7eb; }
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>

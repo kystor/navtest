@@ -244,7 +244,7 @@ async function onSubMenuDragEnd(menuId) {
 
 
 .menu-header {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #1b3358 0%, #0c1628 100%);
   border-radius: 16px;
   padding: 32px;
   margin-bottom: 20px;
@@ -319,7 +319,7 @@ async function onSubMenuDragEnd(menuId) {
 .menu-icon {
   width: 40px;
   height: 40px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #1b3358 0%, #0c1628 100%);
   border-radius: 12px;
   display: flex;
   align-items: center;
@@ -342,7 +342,7 @@ async function onSubMenuDragEnd(menuId) {
 
 .menu-name-input:focus {
   outline: none;
-  border-color: #667eea;
+  border-color: #1b3358;
   background: #f8fafc;
 }
 
@@ -369,7 +369,7 @@ async function onSubMenuDragEnd(menuId) {
 
 .order-input:focus {
   outline: none;
-  border-color: #667eea;
+  border-color: #1b3358;
   box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
 }
 
@@ -400,7 +400,7 @@ async function onSubMenuDragEnd(menuId) {
 .ghost {
   opacity: 0.5;
   background: #f1f5f9;
-  border: 2px dashed #667eea;
+  border: 2px dashed #1b3358;
 }
 .sub-ghost {
   opacity: 0.5;
@@ -568,7 +568,7 @@ async function onSubMenuDragEnd(menuId) {
 }
 
 .btn-primary {
-  background: linear-gradient(82deg, #667eea, #2f025d);
+  background: linear-gradient(82deg, #1b3358, #0c1628);
   color: white;
 }
 
@@ -579,12 +579,12 @@ async function onSubMenuDragEnd(menuId) {
 
 .btn-outline {
   background: transparent;
-  color: #667eea;
-  border: 2px solid #667eea;
+  color: #1b3358;
+  border: 2px solid #1b3358;
 }
 
 .btn-outline:hover {
-  background: #667eea;
+  background: #1b3358;
   color: white;
 }
 
@@ -635,7 +635,7 @@ async function onSubMenuDragEnd(menuId) {
 
 .input:focus {
   outline: none;
-  border-color: #667eea;
+  border-color: #1b3358;
   box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
 }
 

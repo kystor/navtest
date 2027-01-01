@@ -1,7 +1,9 @@
 <template>
   <div v-if="!isLoggedIn" class="login-container">
     <div class="login-card">
-      <h2 class="login-title">后台管理登录</h2>
+      <div class="login-brand">八方来财 · 导航站</div>
+      <h2 class="login-title">后台管理</h2>
+      <p class="login-subtitle">登录后管理栏目、网站卡片、友链与系统设置。</p>
       <div class="login-form">
         <input v-model="username" type="text" placeholder="用户名" class="login-input" @keyup.enter="handleLogin" />
         <div class="password-input-wrapper">
@@ -13,8 +15,8 @@
             @keyup.enter="handleLogin"
           />
           <span class="toggle-password" @click="showPassword = !showPassword">
-            <svg v-if="showPassword" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2566d8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
-            <svg v-else width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2566d8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.77 21.77 0 0 1 5.06-6.06"/><path d="M1 1l22 22"/><path d="M9.53 9.53A3 3 0 0 0 12 15a3 3 0 0 0 2.47-5.47"/></svg>
+            <svg v-if="showPassword" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0c1628" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg v-else width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0c1628" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.77 21.77 0 0 1 5.06-6.06"/><path d="M1 1l22 22"/><path d="M9.53 9.53A3 3 0 0 0 12 15a3 3 0 0 0 2.47-5.47"/></svg>
           </span>
         </div>
         <div class="login-buttons">
@@ -34,8 +36,9 @@
   </div>
   
   <div v-else class="admin-layout">
-    <aside class="admin-sider" :class="{ open: siderOpen }" @click.self="closeSider">
-      <div class="logo clickable" @click="page='welcome'; closeSider()">Admin</div>
+    <div v-if="siderOpen" class="sider-overlay" @click="closeSider"></div>
+    <aside class="admin-sider" :class="{ open: siderOpen }">
+      <div class="logo clickable" @click="page='welcome'; closeSider()"><span>八方来财<small>导航站后台</small></span></div>
       <ul class="menu-list">
         <li :class="{active: page==='menu'}" @click="page='menu'; closeSider()">栏目管理</li>
         <li :class="{active: page==='card'}" @click="page='card'; closeSider()">卡片管理</li>
@@ -53,29 +56,38 @@
         <div class="header-title">{{ pageTitle }}</div>
         <div class="header-actions">
           <span class="home-icon" @click="goHome" title="进入主页">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M3 10.5L12 4l9 6.5V20a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4h-4v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V10.5z" stroke="#2566d8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M3 10.5L12 4l9 6.5V20a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4h-4v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V10.5z" stroke="#0c1628" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </span>
           <button class="btn logout-btn" @click="logout">退出登录</button>
         </div>
       </div>
       <div class="admin-content">
         <div v-if="page==='welcome'" class="welcome-page">
-          <h2 class="welcome-title">欢迎您进入 Nav-Item 后台管理系统</h2>
+          <h2 class="welcome-title">导航站概览</h2>
+          <p class="welcome-subtitle">从这里进入栏目、卡片等管理页面；手机上点左上角菜单也能切换。</p>
           <div class="welcome-cards">
             <div class="welcome-card">
               <div class="welcome-icon time-icon">
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#1abc9c" stroke-width="2"/><path d="M12 6v6l4 2" stroke="#1abc9c" stroke-width="2" stroke-linecap="round"/></svg>
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#4d7c0f" stroke-width="2"/><path d="M12 6v6l4 2" stroke="#4d7c0f" stroke-width="2" stroke-linecap="round"/></svg>
               </div>
               <div class="welcome-label">上次登录时间</div>
               <div class="welcome-value">{{ lastLoginTime || '--' }}</div>
             </div>
             <div class="welcome-card">
               <div class="welcome-icon ip-icon">
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#1abc9c" stroke-width="2"/><path d="M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z" stroke="#1abc9c" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="#1abc9c"/></svg>
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#4d7c0f" stroke-width="2"/><path d="M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z" stroke="#4d7c0f" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="#1abc9c"/></svg>
               </div>
               <div class="welcome-label">上次登录IP</div>
               <div class="welcome-value">{{ lastLoginIp || '--' }}</div>
             </div>
+          </div>
+          <div class="quick-grid">
+            <button class="quick-card" @click="page='card'"><strong>卡片管理</strong><span>添加网站、填写描述、拖拽排序和批量整理</span></button>
+            <button class="quick-card" @click="page='menu'"><strong>栏目管理</strong><span>维护主菜单与子菜单分类</span></button>
+            <button class="quick-card" @click="page='friend'"><strong>友链管理</strong><span>维护首页展示的友情链接</span></button>
+            <button class="quick-card" @click="page='ad'"><strong>广告管理</strong><span>维护左右两侧广告位</span></button>
+            <button class="quick-card" @click="page='system'"><strong>系统设置</strong><span>站点标题、背景与全局配置</span></button>
+            <button class="quick-card" @click="page='user'"><strong>用户管理</strong><span>管理员账号与登录信息</span></button>
           </div>
         </div>
         <MenuManage v-if="page==='menu'" />
@@ -125,7 +137,7 @@ const pageTitle = computed(() => {
     case 'friend': return '友链管理';
     case 'system': return '系统全局设置';
     case 'user': return '用户管理';
-    default: return '';
+    default: return '概览';
   }
 });
 
@@ -269,416 +281,103 @@ function closeSider() {
 </script>
 
 <style scoped>
-/* 这里的 CSS 保持原样，未做任何修改以确保界面样式稳定 */
-.login-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 100vh;
-  background: linear-gradient(135deg,#667eea,#764ba2);
-  font-family: 'Segoe UI', Arial, sans-serif;
+/* Nav admin redesign: ink navy shell, lime accent, mobile-first touch targets */
+.login-container,.admin-layout{
+  --ink:#0c1628;--ink-2:#152642;--paper:#eef1f6;--card:#fff;--line:#dde3ec;
+  --muted:#667085;--lime:#b7e356;--lime-soft:#eff7dc;--danger:#d92d20;
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color:var(--ink);
 }
-.login-card {
-  background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.1);
-  padding: 0 40px 40px 40px;
-  width: 400px;
-  max-width: 90%;
+*{box-sizing:border-box}
+.login-container{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;
+  background:radial-gradient(720px 420px at 85% -10%,rgba(183,227,86,.28),transparent 60%),radial-gradient(640px 520px at -10% 110%,rgba(45,90,160,.55),transparent 60%),var(--ink)}
+.login-card{width:100%;max-width:420px;background:var(--card);border-radius:24px;padding:36px;box-shadow:0 24px 64px rgba(0,0,0,.35)}
+.login-brand{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:650;color:var(--muted);letter-spacing:.04em}
+.login-brand::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 5px var(--lime-soft)}
+.login-title{font-size:30px;line-height:1.2;font-weight:780;letter-spacing:-.02em;margin:18px 0 8px}
+.login-subtitle{margin:0 0 26px;color:var(--muted);font-size:14px;line-height:1.6}
+.login-form{display:flex;flex-direction:column;gap:14px}
+.login-input{width:100%;height:52px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:#f8fafc;font-size:16px;color:var(--ink)}
+.login-input:focus{outline:none;border-color:var(--ink);background:#fff;box-shadow:0 0 0 4px var(--lime-soft)}
+.password-input-wrapper{position:relative}
+.password-input{padding-right:52px}
+.toggle-password{position:absolute;top:0;right:0;width:52px;height:52px;display:flex;align-items:center;justify-content:center;background:none;border:none;cursor:pointer}
+.toggle-password svg{display:block}
+.login-buttons{display:flex;gap:12px;margin-top:4px}
+.back-btn,.login-btn{min-height:52px;border-radius:14px;font-size:16px;font-weight:650;cursor:pointer;transition:transform .15s,background .15s,border-color .15s}
+.back-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:var(--ink);border:1px solid var(--line)}
+.back-btn:hover{border-color:var(--ink)}
+.login-btn{flex:1.4;background:var(--ink);color:#fff;border:1px solid var(--ink)}
+.login-btn:hover:not(:disabled){background:var(--ink-2);transform:translateY(-1px)}
+.login-btn:disabled{opacity:.55;cursor:not-allowed}
+.login-error{margin:0;color:var(--danger);font-size:14px;text-align:center}
+
+.admin-layout{display:flex;min-height:100dvh;background:var(--paper)}
+.admin-sider{position:fixed;inset:0 auto 0 0;width:216px;height:100dvh;z-index:200;background:var(--ink);color:#dbe4f2;
+  display:flex;flex-direction:column;padding:26px 14px 20px;overflow-y:auto}
+.logo{display:flex;align-items:center;gap:10px;padding:2px 12px 24px;font-size:21px;font-weight:780;letter-spacing:-.01em;color:#fff;cursor:pointer;user-select:none}
+.logo::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 5px rgba(183,227,86,.18);flex-shrink:0}
+.logo small{display:block;font-size:12px;font-weight:550;color:#8fa3bf;margin-top:3px;letter-spacing:.02em}
+.menu-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.menu-list li{padding:13px 16px;border-radius:12px;cursor:pointer;font-size:15.5px;color:#c3d0e4;transition:background .15s,color .15s}
+.menu-list li:hover{background:rgba(255,255,255,.08);color:#fff}
+.menu-list li.active{background:var(--lime);color:var(--ink);font-weight:720}
+.sider-overlay{display:none}
+.admin-main{flex:1;min-width:0;margin-left:216px;padding-top:64px;display:flex;flex-direction:column}
+.admin-header{position:fixed;top:0;left:216px;right:0;height:64px;z-index:150;display:flex;align-items:center;gap:12px;
+  padding:0 24px;background:rgba(238,241,246,.88);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.menu-toggle{display:none}
+.header-title{flex:1;min-width:0;font-size:20px;font-weight:740;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.header-actions{display:flex;align-items:center;gap:10px}
+.home-icon{width:42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:12px;cursor:pointer;background:#fff;border:1px solid var(--line)}
+.home-icon:hover{border-color:var(--ink)}
+.btn.logout-btn{min-height:42px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--danger);font-size:14.5px;font-weight:650;cursor:pointer}
+.btn.logout-btn:hover{background:#fef3f2;border-color:#f5c6c0}
+.admin-content{flex:1;width:100%;max-width:1280px;margin:0 auto;padding:24px}
+.admin-footer{padding:8px 24px 26px;text-align:center}
+.admin-copyright{margin:0;color:var(--muted);font-size:13px}
+.footer-link{color:var(--muted)}
+
+.welcome-page{width:100%;max-width:980px;margin:8px auto 0}
+.welcome-title{font-size:30px;font-weight:780;letter-spacing:-.02em;margin:0 0 8px}
+.welcome-subtitle{margin:0 0 26px;color:var(--muted);font-size:15px;line-height:1.65}
+.welcome-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.welcome-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px}
+.welcome-icon{width:48px;height:48px;border-radius:14px;background:var(--lime-soft);display:flex;align-items:center;justify-content:center;margin-bottom:16px}
+.welcome-label{color:var(--muted);font-size:14px;margin-bottom:6px}
+.welcome-value{font-size:27px;font-weight:740;letter-spacing:-.01em;word-break:break-all}
+.quick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.quick-card{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;cursor:pointer;font:inherit;color:var(--ink);transition:border-color .15s,transform .15s}
+.quick-card:hover{border-color:var(--ink);transform:translateY(-2px)}
+.quick-card strong{display:block;font-size:17px;margin-bottom:6px}
+.quick-card span{color:var(--muted);font-size:13.5px;line-height:1.55}
+
+@media (max-width:820px){
+  .admin-sider{width:min(78vw,280px);transform:translateX(-105%);transition:transform .28s ease}
+  .admin-sider.open{transform:translateX(0);box-shadow:24px 0 48px rgba(12,22,40,.28)}
+  .sider-overlay{display:block;position:fixed;inset:0;z-index:190;background:rgba(12,22,40,.52);backdrop-filter:blur(2px)}
+  .admin-main{margin-left:0;padding-top:58px}
+  .admin-header{left:0;height:58px;padding:0 12px}
+  .menu-toggle{display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex-shrink:0;
+    background:#fff;border:1px solid var(--line);border-radius:12px;font-size:22px;line-height:1;color:var(--ink);cursor:pointer}
+  .header-title{font-size:17.5px}
+  .home-icon{width:44px;height:44px}
+  .btn.logout-btn{min-height:44px;padding:0 12px;font-size:14px}
+  .admin-content{padding:16px 12px 24px}
+  .welcome-title{font-size:24px}
+  .welcome-cards{grid-template-columns:1fr;gap:12px}
+  .welcome-card{padding:20px}
+  .welcome-value{font-size:23px}
+  .quick-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .quick-card{padding:16px;border-radius:16px}
+  .login-container{padding:16px}
+  .login-card{padding:28px 22px;border-radius:22px}
+  .login-title{font-size:27px}
 }
-.login-title {
-  text-align: center;
-  font-size: 2rem;
-  font-weight: bold;
-  color: #2164e1;
-  margin-bottom: 32px;
-  letter-spacing: 2px;
+@media (max-width:380px){
+  .quick-grid{grid-template-columns:1fr}
+  .login-buttons{flex-direction:column-reverse}
+  .back-btn,.login-btn{width:100%}
 }
-.login-form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.login-input {
-  padding: 12px 16px;
-  border: 1px solid #d0d7e2;
-  border-radius: 8px;
-  font-size: 16px;
-  background: #fff;
-  color: #222;
-  height: 48px;
-  line-height: 48px;
-  box-sizing: border-box;
-}
-.login-input:focus {
-  outline: 2px solid #2566d8;
-  border-color: #2566d8;
-}
-.login-btn {
-  background: #2566d8;
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  padding: 12px;
-  font-size: 16px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-.login-btn:hover:not(:disabled) {
-  background: #174ea6;
-}
-.login-btn:disabled {
-  background: #ccc;
-  cursor: not-allowed;
-}
-.login-buttons {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-.back-btn {
-  background: #f8f9fa;
-  color: #2b2b2b;
-  border: 1px solid #dee2e6;
-  border-radius: 8px;
-  padding: 12px 16px;
-  font-size: 16px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  justify-content: center;
-}
-.back-btn:hover {
-  background: #e9ecef;
-  color: #7e42ff;
-  border-color: #adb5bd;
-}
-.login-btn {
-  flex: 2;
-}
-.login-error {
-  color: #e74c3c;
-  text-align: center;
-  margin: 0;
-  font-size: 14px;
-}
-.admin-layout {
-  display: flex;
-  min-height: 100vh;
-  background: #f5f6fa;
-  font-family: 'Segoe UI', Arial, sans-serif;
-}
-.admin-sider {
-  width: 180px;
-  background: #fff;
-  color: #222;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  padding-top: 32px;
-  box-shadow: 2px 0 8px rgba(0,0,0,0.06);
-  position: fixed;
-  top: 0;
-  left: 0;
-  height: 100vh;
-  z-index: 100;
-}
-.logo {
-  font-size: 2rem;
-  font-weight: bold;
-  text-align: center;
-  margin-bottom: 32px;
-  letter-spacing: 2px;
-  color: #1349a6;
-  cursor: pointer;
-  user-select: none;
-  transition: color 0.2s;
-}
-.logo.clickable:hover {
-  color: #176efa;
-}
-.menu-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  flex: 1;
-}
-.menu-list li {
-  padding: 16px 32px;
-  cursor: pointer;
-  font-size: 16px;
-  border-left: 4px solid transparent;
-  transition: background 0.2s, border-color 0.2s, color 0.2s;
-  color: #222;
-}
-.menu-list li.active {
-  background: #eaf1ff;
-  border-left: 4px solid #2566d8;
-  color: #2566d8;
-  font-weight: bold;
-}
-.admin-main {
-  flex: 1;
-  background: #f5f6fa;
-  padding: 64px 0 0 180px;
-  min-width: 0;
-  overflow-x: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-}
-.admin-header {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 64px;
-  padding: 0 48px 0 0;
-  background: #f5f6fa;
-  position: fixed;
-  top: 0;
-  left: 180px;
-  right: 0;
-  z-index: 101;
-  border-bottom: 1px solid #e3e6ef;
-}
-.header-title {
-  flex: 1;
-  text-align: center;
-  margin-left: 180px;
-  font-size: 1.5rem;
-  font-weight: 500;
-  letter-spacing: 2px;
-  color: #222;
-}
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.home-icon {
-  display: flex;
-  align-items: center;
-  margin-right: 18px;
-  cursor: pointer;
-  border-radius: 50%;
-  transition: background 0.2s;
-  padding: 4px;
-}
-.home-icon:hover {
-  background: #eaf1ff;
-}
-.btn.logout-btn {
-  background: #f7caca;
-  color: #e74c3c;
-  border: 1px solid #f7caca;
-  border-radius: 10px;
-  padding: 6px 10px;
-  font-size: 15px;
-  font-weight: 500;
-  margin: 0;
-  transition: background 0.2s, color 0.2s;
-}
-.btn.logout-btn:hover {
-  background: #e74c3c;
-  color: #fff;
-}
-.admin-content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 10px 0 0 0;
-  margin-top: 0;
-}
-.admin-footer {
-  margin-top: auto;
-  text-align: center;
-  padding: 2rem 0 1rem 0;
-  background: transparent;
-}
-.admin-copyright {
-  color: #1d70cc;
-  font-size: 14px;
-  margin: 0;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-}
-.footer-link {
-  color: #1d70cc;
-  text-decoration: none;
-  transition: color 0.2s;
-}
-.footer-link:hover {
-  color: #3218ed;
-}
-.password-input-wrapper {
-  position: relative;
-  width: 100%;
-}
-.password-input {
-  width: 100%;
-  padding-right: 48px;
-  border-radius: 8px;
-  box-sizing: border-box;
-}
-.toggle-password {
-  position: absolute;
-  top: 0;
-  right: 0;
-  height: 48px;
-  width: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: #2566d8;
-  margin: 0;
-  padding: 0;
-  z-index: 2;
-  transition: color 0.2s;
-}
-.toggle-password:hover {
-  color: #174ea6;
-  background: none;
-}
-.toggle-password svg {
-  display: block;
-  width: 22px;
-  height: 22px;
-  pointer-events: none;
-}
-.welcome-page {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin-top: 48px;
-}
-.welcome-title {
-  text-align: center;
-  font-size: 2rem;
-  font-weight: 600;
-  color: #222;
-  margin-bottom: 32px;
-}
-.welcome-cards {
-  display: flex;
-  gap: 32px;
-}
-.welcome-card {
-  background: #fff;
-  border-radius: 18px;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
-  padding: 32px 40px;
-  min-width: 260px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  border: 1.5px solid #e3e6ef;
-}
-.welcome-icon {
-  width: 48px;
-  height: 48px;
-  background: #f5f6fa;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 18px;
-}
-.welcome-label {
-  font-size: 1.1rem;
-  color: #222;
-  margin-bottom: 8px;
-}
-.welcome-value {
-  font-size: 2rem;
-  color: #1abc9c;
-  font-weight: 600;
-  letter-spacing: 1px;
-}
-@media (max-width: 900px) {
-  .welcome-cards {
-    flex-direction: column;
-    gap: 18px;
-    align-items: center;
-  }
-  .welcome-card {
-    min-width: 220px;
-    width: 90vw;
-    padding: 24px 10px;
-  }
-}
-@media (max-width: 768px) {
-  .admin-sider {
-    position: fixed;
-    left: 0;
-    top: 0;
-    width: 70vw;
-    max-width: 260px;
-    height: 100vh;
-    z-index: 200;
-    transform: translateX(-100%);
-    transition: transform 0.3s;
-    box-shadow: 2px 0 8px rgba(0,0,0,0.12);
-    background: #fff;
-  }
-  .admin-sider.open {
-    transform: translateX(0);
-  }
-  .admin-main {
-    padding: 64px 0 0 0 !important;
-  }
-  .admin-header {
-    left: 0 !important;
-    width: 100vw !important;
-    min-width: 0 !important;
-    padding: 0 8px 0 8px !important;
-    box-sizing: border-box;
-    flex-wrap: nowrap;
-    height: 56px;
-  }
-  .header-title {
-    font-size: 1.1rem !important;
-    margin-left: 0 !important;
-    text-align: left !important;
-    width: auto !important;
-    flex: 1 1 auto;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    letter-spacing: 1px;
-  }
-  .header-actions {
-    gap: 4px;
-    margin-left: 0;
-  }
-  .btn.logout-btn {
-    padding: 4px 8px;
-    font-size: 13px;
-    border-radius: 8px;
-  }
-  .menu-toggle {
-    display: inline-flex !important;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    margin-right: 4px !important;
-    background: none;
-    border: none;
-    font-size: 2rem;
-    cursor: pointer;
-    color: #2566d8;
-    z-index: 300;
-  }
-}
-.menu-toggle {
-  display: none;
-}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
