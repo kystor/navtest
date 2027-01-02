@@ -53,7 +53,8 @@ jobs:
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             version="${GITHUB_REF_NAME}"
           else
-            version="$(date -u +'%Y.%m.%d')-${GITHUB_SHA::7}"
+            n=${{ github.run_number }}
+            version="V$((n / 10)).$((n % 10))"
           fi
           echo "value=${version}" >> "$GITHUB_OUTPUT"
 
