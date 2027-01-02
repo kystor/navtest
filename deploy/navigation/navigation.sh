@@ -121,6 +121,13 @@ ensure_managed() {
     printf 'navigation ALL=(root) NOPASSWD: %s/bin/navigation update, %s/bin/navigation restart\n' "$INSTALL_ROOT" "$INSTALL_ROOT" > /etc/sudoers.d/navigation
     chmod 440 /etc/sudoers.d/navigation
   fi
+  # 后台升级靠 sudo：NoNewPrivileges 会让 sudo 失效，TasksMax 太小 fork 不出子进程
+  if [ -f /etc/systemd/system/navigation.service ]; then
+    sed -i '/^NoNewPrivileges=/d' /etc/systemd/system/navigation.service 2>/dev/null || true
+    grep -q '^TasksMax=' /etc/systemd/system/navigation.service 2>/dev/null || \
+      sed -i '/^RestartSec=/a TasksMax=64' /etc/systemd/system/navigation.service 2>/dev/null || true
+    systemctl daemon-reload 2>/dev/null || true
+  fi
   # git 同步以 navigation 用户写 $HOME/.gitconfig，保证可写
   if id navigation >/dev/null 2>&1; then
     chown root:navigation "$INSTALL_ROOT" 2>/dev/null || true
