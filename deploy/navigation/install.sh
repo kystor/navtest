@@ -183,6 +183,12 @@ if [ "$SKIP_SERVICE" != "1" ] && ! id "$SERVICE_USER" >/dev/null 2>&1; then
   useradd --system --home-dir "$DATA_DIR" --shell /usr/sbin/nologin "$SERVICE_USER" 2>/dev/null \
     || useradd --system --home-dir "$DATA_DIR" --shell /bin/false "$SERVICE_USER"
 fi
+if [ "$SKIP_SERVICE" != "1" ]; then
+  chown root:"$SERVICE_USER" "$INSTALL_ROOT" 2>/dev/null || true
+  chmod 2775 "$INSTALL_ROOT" 2>/dev/null || true
+  [ -e "$INSTALL_ROOT/.gitconfig" ] || : > "$INSTALL_ROOT/.gitconfig" 2>/dev/null || true
+  chown "$SERVICE_USER:$SERVICE_USER" "$INSTALL_ROOT/.gitconfig" 2>/dev/null || true
+fi
 mkdir -p "$INSTALL_ROOT/releases" "$INSTALL_ROOT/database/uploads" "$INSTALL_ROOT/nav-backup-repo" "$INSTALL_ROOT/config" "$INSTALL_ROOT/backups" "$INSTALL_ROOT/logs" "$INSTALL_ROOT/run" "$INSTALL_ROOT/bin"
 if [ "$SKIP_SERVICE" != "1" ]; then
   chown -R "$SERVICE_USER:$SERVICE_USER" "$INSTALL_ROOT/database" "$INSTALL_ROOT/nav-backup-repo" "$INSTALL_ROOT/backups" "$INSTALL_ROOT/logs" "$INSTALL_ROOT/run"

@@ -3,6 +3,14 @@
 # update 成功后删除旧版；失败自动切回旧版并删除新版。
 set -eu
 
+# node 可能装在 /opt/node 等非 PATH 目录，自动探测
+if ! command -v node >/dev/null 2>&1; then
+  for node_dir in /opt/node/bin /usr/local/node/bin; do
+    [ -x "$node_dir/node" ] && PATH="$node_dir:$PATH" && break
+  done
+  export PATH
+fi
+
 INSTALL_ROOT="${NAVIGATION_ROOT:-${NAVIGATION_INSTALL_ROOT:-/opt/navigation}}"
 DATA_DIR="$INSTALL_ROOT"
 CONFIG_DIR="$INSTALL_ROOT/config"
@@ -111,6 +119,13 @@ ensure_managed() {
   if [ -d /etc/sudoers.d ] && id navigation >/dev/null 2>&1; then
     printf 'navigation ALL=(root) NOPASSWD: %s/bin/navigation update, %s/bin/navigation restart\n' "$INSTALL_ROOT" "$INSTALL_ROOT" > /etc/sudoers.d/navigation
     chmod 440 /etc/sudoers.d/navigation
+  fi
+  # git 同步以 navigation 用户写 $HOME/.gitconfig，保证可写
+  if id navigation >/dev/null 2>&1; then
+    chown root:navigation "$INSTALL_ROOT" 2>/dev/null || true
+    chmod 2775 "$INSTALL_ROOT" 2>/dev/null || true
+    [ -e "$INSTALL_ROOT/.gitconfig" ] || : > "$INSTALL_ROOT/.gitconfig" 2>/dev/null || true
+    chown navigation:navigation "$INSTALL_ROOT/.gitconfig" 2>/dev/null || true
   fi
 }
 
