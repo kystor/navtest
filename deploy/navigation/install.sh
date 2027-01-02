@@ -40,6 +40,13 @@ case "$FREE_MB" in ''|*[!0-9]*) FREE_MB=0 ;; esac
 [ "$FREE_MB" -ge 180 ] || die "剩余磁盘只有 ${FREE_MB}MB，至少需要 180MB，请先清理"
 log "架构 $ARCH，剩余磁盘 ${FREE_MB}MB"
 
+# 复用机器上已有的 Node（如 /opt/node），省磁盘不 apt 装
+if ! have node; then
+  for d in /opt/node/bin /usr/local/node/bin; do
+    [ -x "$d/node" ] && PATH="$d:$PATH" && break
+  done
+fi
+
 node_ok() {
   have node || return 1
   node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>20 || (a===20 && b>=19) ? 0 : 1)' 2>/dev/null
@@ -52,10 +59,13 @@ install_base_packages() {
     cmd=${pkg_cmd%%:*}; pkg=${pkg_cmd##*:}
     have "$cmd" || missing="$missing $pkg"
   done
-  if [ -n "$missing" ] || ! have /etc/ssl/certs/ca-certificates.crt; then
+  # 证书包只在文件缺失时才装：小鸡上 ca-certificates 半配置时 apt 会卡死，
+  # 工具齐全且证书文件在就整段跳过 apt。
+  [ -s /etc/ssl/certs/ca-certificates.crt ] || missing="$missing ca-certificates"
+  if [ -n "$missing" ]; then
     apt-get update
     # shellcheck disable=SC2086
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates $missing
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $missing
   fi
 }
 
