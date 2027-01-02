@@ -119,6 +119,7 @@ ensure_managed() {
   fi
   if [ -d /etc/sudoers.d ] && id navigation >/dev/null 2>&1; then
     printf 'navigation ALL=(root) NOPASSWD: %s/bin/navigation update, %s/bin/navigation restart\n' "$INSTALL_ROOT" "$INSTALL_ROOT" > /etc/sudoers.d/navigation
+    printf 'Defaults:navigation !use_pty\n' >> /etc/sudoers.d/navigation
     chmod 440 /etc/sudoers.d/navigation
   fi
   # 后台升级靠 sudo：NoNewPrivileges 会让 sudo 失效，TasksMax 太小 fork 不出子进程

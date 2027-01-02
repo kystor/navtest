@@ -309,6 +309,7 @@ if [ "$SKIP_SERVICE" != "1" ]; then
     # 后台页面升级：只允许服务用户免密执行 update 这一条命令
     if [ -d /etc/sudoers.d ]; then
       printf '%s ALL=(root) NOPASSWD: %s/bin/navigation update, %s/bin/navigation restart\n' "$SERVICE_USER" "$INSTALL_ROOT" "$INSTALL_ROOT" > /etc/sudoers.d/navigation
+      printf 'Defaults:$SERVICE_USER !use_pty\n' >> /etc/sudoers.d/navigation
       chmod 440 /etc/sudoers.d/navigation
     fi
   else
