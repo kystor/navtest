@@ -13,7 +13,7 @@
         </div>
         <div class="update-actions">
           <button class="btn" @click="checkUpdate" :disabled="updateBusy">检查新版</button>
-          <button v-if="updateInfo.hasUpdate" class="btn save-btn" @click="runUpdate" :disabled="updateBusy">{{ updateBusy ? '升级中...' : '立即升级' }}</button>
+          <button v-if="updateInfo.hasUpdate" class="btn save-btn" @click="runUpdate" :disabled="updateBusy">{{ updateBusy ? '升级中...' : (updateConfirm ? '确定升级？' : '立即升级') }}</button>
         </div>
       </div>
       <pre v-if="updateLog" class="update-log">{{ updateLog }}</pre>
@@ -129,7 +129,7 @@ const loading = ref(false); const message = ref(''); const messageType = ref('su
 const cacheUrl = ref(''); const caching = ref(false); const cacheResult = ref(null);
 const r2Status = ref(null); const r2Domain = ref('');
 const updateInfo = ref(null); const updateBusy = ref(false);
-const updateMsg = ref(''); const updateLog = ref('');
+const updateMsg = ref(''); const updateLog = ref(''); const updateConfirm = ref(false);
 async function checkUpdate() {
   try {
     const r = await fetch('/api/update/info', { headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') } });
@@ -138,7 +138,8 @@ async function checkUpdate() {
   } catch (e) { updateMsg.value = '检查失败'; }
 }
 async function runUpdate() {
-  if (!confirm('升级会备份数据库并自动重启服务，确定升级？')) return;
+  if (!updateConfirm.value) { updateConfirm.value = true; updateMsg.value = '升级会备份数据库并自动重启服务，再点一次确定升级'; return; }
+  updateConfirm.value = false;
   updateBusy.value = true; updateMsg.value = '升级中，服务重启后页面会自动恢复...';
   try {
     await fetch('/api/update/run', { method: 'POST', headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') } });

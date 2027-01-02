@@ -36,13 +36,13 @@ router.post('/run', auth, (req, res) => {
   updating = true;
   const logFile = path.join(ROOT, 'logs', 'update.log');
   try { fs.mkdirSync(path.dirname(logFile), { recursive: true }); } catch (e) {}
-  const out = fs.createWriteStream(logFile, { flags: 'a' });
-  out.write('\n=== ' + new Date().toISOString() + ' 后台触发升级 ===\n');
+  const fd = fs.openSync(logFile, 'a');
+  fs.writeSync(fd, '\n=== ' + new Date().toISOString() + ' 后台触发升级 ===\n');
   // 服务以低权限用户运行，靠安装时写入的受限 sudo 规则执行 update
   const child = spawn('sudo', ['-n', path.join(ROOT, 'bin', 'navigation'), 'update'],
-    { detached: true, stdio: ['ignore', out, out], env: { ...process.env, NAVIGATION_ROOT: ROOT } });
-  child.on('exit', (code) => { updating = false; out.write('=== 升级进程退出 code=' + code + ' ===\n'); out.end(); });
-  child.on('error', (e) => { updating = false; out.write('启动失败：' + e.message + '\n'); out.end(); });
+    { detached: true, stdio: ['ignore', fd, fd], env: { ...process.env, NAVIGATION_ROOT: ROOT } });
+  child.on('exit', (code) => { updating = false; try { fs.writeSync(fd, '=== 升级进程退出 code=' + code + ' ===\n'); fs.closeSync(fd); } catch (e) {} });
+  child.on('error', (e) => { updating = false; try { fs.writeSync(fd, '启动失败：' + e.message + '\n'); fs.closeSync(fd); } catch (e) {} });
   child.unref();
   res.json({ ok: true, message: '升级已开始，服务会自动重启' });
 });
