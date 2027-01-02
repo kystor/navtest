@@ -20,7 +20,8 @@
     </div>
     <div v-if="syncInfo && syncInfo.managed" class="system-card">
       <strong>数据同步</strong>
-      <p class="update-ver">GitHub 存储库：{{ syncInfo.gitConfigured ? '已配置 ' + syncInfo.repoUrl : '未配置' }} · R2：{{ syncInfo.r2Configured ? '已启用 ' + syncInfo.r2Bucket : '未配置' }}</p>
+      <p class="sync-status"><span class="badge" :class="syncInfo.gitConfigured ? 'on' : 'off'">GitHub {{ syncInfo.gitConfigured ? '已配置' : '未配置' }}</span><span class="badge" :class="syncInfo.r2Configured ? 'on' : 'off'">R2 {{ syncInfo.r2Configured ? '已启用' : '未配置' }}</span></p>
+      <p v-if="syncInfo.repoUrl" class="update-ver">{{ syncInfo.repoUrl }}</p>
       <div class="form-group"><label>备份仓库地址</label><input v-model="syncForm.BACKUP_REPO_URL" class="input" placeholder="https://github.com/用户/nav-backup" /></div>
       <div class="form-group"><label>GitHub Token（留空不改）</label><input v-model="syncForm.GITHUB_TOKEN" class="input" type="password" :placeholder="syncInfo.hasGithubToken ? '已配置，留空不改' : 'github_pat_...'" /></div>
       <div class="form-group"><label>R2 Account ID</label><input v-model="syncForm.R2_ACCOUNT_ID" class="input" /></div>
@@ -387,9 +388,14 @@ async function handleSave() {
 @media (max-width: 768px) { .system-manage { width: 100%; padding: 0 4vw; } }
 
 .update-card{margin-bottom:16px}
-.update-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.update-ver{color:#64748b;margin:4px 0 0;font-size:13px}
-.update-msg{color:#059669;margin:4px 0 0;font-size:13px}
-.update-actions{display:flex;gap:8px}
-.update-log{background:#0f172a;color:#cbd5e1;padding:12px;border-radius:10px;font-size:12px;overflow:auto;max-height:200px;white-space:pre-wrap}
+.system-card>strong,.update-row strong{font-size:17px}
+.update-row{display:block}
+.update-ver{color:#64748b;margin:6px 0 0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.update-msg{color:#059669;margin:6px 0 0;font-size:13px}
+.update-actions{display:flex;gap:10px;margin-top:14px}
+.update-actions .btn{flex:1;height:44px;border-radius:12px;white-space:nowrap}
+.update-log{background:#0f172a;color:#cbd5e1;padding:14px;border-radius:12px;font-size:12px;overflow:auto;max-height:200px;white-space:pre-wrap;margin-top:14px}
+.sync-status{display:flex;gap:8px;margin:10px 0 0;flex-wrap:wrap}
+.badge{font-size:12px;padding:3px 10px;border-radius:999px;background:#f1f5f9;color:#64748b}
+.badge.on{background:#dcfce7;color:#15803d}
 </style>
