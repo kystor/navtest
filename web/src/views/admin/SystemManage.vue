@@ -4,6 +4,20 @@
       <h2 class="section-title">系统全局设置</h2>
       <span v-if="r2Status !== null" class="r2-badge" :class="r2Status ? 'on' : 'off'">{{ r2Status ? 'R2 同步已启用' : 'R2 未配置' }}</span>
     </div>
+    <div v-if="updateInfo && updateInfo.managed" class="system-card update-card">
+      <div class="update-row">
+        <div>
+          <strong>版本升级</strong>
+          <p class="update-ver">当前 {{ updateInfo.current }}<span v-if="updateInfo.latest"> · 最新 {{ updateInfo.latest }}</span></p>
+          <p v-if="updateMsg" class="update-msg">{{ updateMsg }}</p>
+        </div>
+        <div class="update-actions">
+          <button class="btn" @click="checkUpdate" :disabled="updateBusy">检查新版</button>
+          <button v-if="updateInfo.hasUpdate" class="btn save-btn" @click="runUpdate" :disabled="updateBusy">{{ updateBusy ? '升级中...' : '立即升级' }}</button>
+        </div>
+      </div>
+      <pre v-if="updateLog" class="update-log">{{ updateLog }}</pre>
+    </div>
     <div class="system-card">
       <div class="form-group">
         <label>网站标题</label>
@@ -100,6 +114,36 @@ const siteTitle = ref(''); const bgUrl = ref(''); const bgType = ref('auto');
 const loading = ref(false); const message = ref(''); const messageType = ref('success');
 const cacheUrl = ref(''); const caching = ref(false); const cacheResult = ref(null);
 const r2Status = ref(null); const r2Domain = ref('');
+const updateInfo = ref(null); const updateBusy = ref(false);
+const updateMsg = ref(''); const updateLog = ref('');
+async function checkUpdate() {
+  try {
+    const r = await fetch('/api/update/info', { headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') } });
+    updateInfo.value = await r.json();
+    updateMsg.value = updateInfo.value.error || (updateInfo.value.hasUpdate ? '有新版可以升级' : '已是最新版');
+  } catch (e) { updateMsg.value = '检查失败'; }
+}
+async function runUpdate() {
+  if (!confirm('升级会备份数据库并自动重启服务，确定升级？')) return;
+  updateBusy.value = true; updateMsg.value = '升级中，服务重启后页面会自动恢复...';
+  try {
+    await fetch('/api/update/run', { method: 'POST', headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') } });
+  } catch (e) {}
+  const timer = setInterval(async () => {
+    try {
+      const r = await fetch('/api/update/status', { headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') } });
+      const d = await r.json();
+      updateLog.value = d.log || '';
+      if (!d.updating && d.current !== updateInfo.value.current) {
+        clearInterval(timer); updateBusy.value = false;
+        updateMsg.value = '升级完成：' + d.current;
+        checkUpdate();
+      }
+    } catch (e) { /* 服务重启中，继续等 */ }
+  }, 3000);
+  setTimeout(() => { clearInterval(timer); updateBusy.value = false; }, 180000);
+}
+
 
 // 上传状态机: idle -> uploading -> success/error
 const uploadState = ref('idle'); // idle | uploading | success | error
@@ -125,6 +169,7 @@ function validateFile(file) {
 }
 
 onMounted(async () => {
+  checkUpdate();
   try {
     const res = await getConfig();
     siteTitle.value = res.data.title || '';
@@ -304,4 +349,11 @@ async function handleSave() {
 .message { margin-top: 12px; padding: 10px; border-radius: 8px; font-size: 0.9rem; text-align: center; }
 .message.success { background: #d4edda; color: #155724; } .message.error { background: #f8d7da; color: #721c24; }
 @media (max-width: 768px) { .system-manage { width: 100%; padding: 0 4vw; } }
+
+.update-card{margin-bottom:16px}
+.update-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.update-ver{color:#64748b;margin:4px 0 0;font-size:13px}
+.update-msg{color:#059669;margin:4px 0 0;font-size:13px}
+.update-actions{display:flex;gap:8px}
+.update-log{background:#0f172a;color:#cbd5e1;padding:12px;border-radius:10px;font-size:12px;overflow:auto;max-height:200px;white-space:pre-wrap}
 </style>

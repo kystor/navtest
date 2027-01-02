@@ -82,6 +82,7 @@ app.use('/api/ads', adRoutes);
 app.use('/api/friends', friendRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/parse-link', parseRoutes);
+app.use('/api/update', require('./routes/update'));
 
 app.get('/api/r2/status', authMiddleware, (req, res) => {
   // 【修改点 3】：r2 替换为 syncManager

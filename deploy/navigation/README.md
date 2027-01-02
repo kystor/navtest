@@ -19,8 +19,10 @@ docker run -d --name nav-item -p 3000:3000 \
 ```bash
 curl -fsSL https://github.com/kystor/navtest/releases/download/navigation-latest/install.sh | sudo sh
 ```
-可选参数：`PORT=3000 DOMAIN=nav.example.com DOMAIN_MODE=cloudflare ADMIN_USERNAME=admin`，
-放在 `sudo` 后、`sh` 前。首次生成的管理员密码只在安装输出显示一次。
+终端里运行会弹出交互菜单：选域名方式（不用域名 / CF 橙云代理 / 直连 HTTPS 自动下载 Caddy / CF 隧道自动下载 cloudflared）、
+填域名与隧道 Token、自定义端口、管理员账号密码，汇总确认后安装。
+也可以传参数跳过菜单：`PORT=3000 DOMAIN=nav.example.com DOMAIN_MODE=cloudflare` 放在 `sudo` 后、`sh` 前。
+首次生成的管理员密码只在安装输出显示一次。
 
 ### 3. Docker 容器终端命令行部署
 进容器终端（Debian/Ubuntu 镜像）跑同一条安装指令。没有 systemd 会自动用内置守护模式。
@@ -36,6 +38,7 @@ sudo navigation update --check   # 查新版
 sudo navigation update           # 更新：备份数据库→切换→健康检查，成功删旧版，失败回滚
 sudo navigation update --version v1.2.3
 ```
+也可以在后台管理页面「系统设置 → 版本升级」里检查并一键升级，不用进终端。
 
 ## 单文件夹布局
 所有文件都在 `/opt/navigation` 一个目录：

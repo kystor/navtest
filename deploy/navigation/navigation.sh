@@ -101,6 +101,19 @@ backup_db() {
   log "数据库已备份：$out"
 }
 
+
+ensure_managed() {
+  # 老安装补齐后台升级所需：env 标记 + 受限 sudo 规则
+  [ "$(id -u)" -eq 0 ] || return 0
+  if [ -f "$ENV_FILE" ] && ! grep -q '^NAVIGATION_MANAGED=' "$ENV_FILE"; then
+    printf 'NAVIGATION_MANAGED=1\nNAVIGATION_ROOT="%s"\n' "$INSTALL_ROOT" >> "$ENV_FILE"
+  fi
+  if [ -d /etc/sudoers.d ] && id navigation >/dev/null 2>&1; then
+    printf 'navigation ALL=(root) NOPASSWD: %s/bin/navigation update\n' "$INSTALL_ROOT" > /etc/sudoers.d/navigation
+    chmod 440 /etc/sudoers.d/navigation
+  fi
+}
+
 do_update() {
   check_only=0
   tag="$DEFAULT_TAG"
@@ -166,6 +179,7 @@ NODE
   chmod -R a+rX,go-w "$new_dir"
 
   backup_db
+  ensure_managed
 
   old_target=""
   [ -L "$INSTALL_ROOT/current" ] && old_target=$(readlink "$INSTALL_ROOT/current")

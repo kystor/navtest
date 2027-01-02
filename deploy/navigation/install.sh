@@ -20,6 +20,55 @@ log() { printf '[navigation] %s\n' "$*"; }
 die() { printf '[navigation] 错误：%s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
+
+# 交互菜单：终端里跑且没传 DOMAIN_MODE 时弹出（curl 管道也能交互，读 /dev/tty）
+if [ -z "${DOMAIN_MODE:-}" ] && [ -r /dev/tty ] && [ "$SKIP_SERVICE" != "1" ]; then
+  {
+    printf '\n请选择域名方式：\n'
+    printf ' 1) 不用域名，IP:端口访问\n'
+    printf ' 2) Cloudflare 橙云代理（NAT 推荐，零新增进程）\n'
+    printf ' 3) 域名直连 HTTPS（自动下载 Caddy）\n'
+    printf ' 4) Cloudflare 隧道（自动下载 cloudflared）\n'
+    printf '请输入选项 [1-4，回车默认 1]：'
+  } > /dev/tty
+  read -r choice < /dev/tty || choice=1
+  case "$choice" in
+    2) DOMAIN_MODE=cloudflare ;;
+    3) DOMAIN_MODE=direct ;;
+    4) DOMAIN_MODE=tunnel ;;
+    *) DOMAIN_MODE=none ;;
+  esac
+  if [ "$DOMAIN_MODE" != "none" ] && [ -z "${DOMAIN:-}" ]; then
+    printf '请输入域名（如 nav.example.com）：' > /dev/tty
+    read -r DOMAIN < /dev/tty || DOMAIN=""
+  fi
+  if [ "$DOMAIN_MODE" = "tunnel" ] && [ -z "${CF_TUNNEL_TOKEN:-}" ]; then
+    printf '请输入 Cloudflare 隧道 Token：' > /dev/tty
+    read -r CF_TUNNEL_TOKEN < /dev/tty || CF_TUNNEL_TOKEN=""
+  fi
+  if [ -z "${PORT:-}" ]; then
+    printf '请输入自定义端口（回车默认 3000）：' > /dev/tty
+    read -r PORT < /dev/tty || PORT=""
+    [ -n "$PORT" ] || PORT=3000
+  fi
+  if [ -z "${ADMIN_USERNAME:-}" ]; then
+    printf '管理员用户名（回车默认 admin）：' > /dev/tty
+    read -r ADMIN_USERNAME < /dev/tty || ADMIN_USERNAME=""
+    [ -n "$ADMIN_USERNAME" ] || ADMIN_USERNAME=admin
+  fi
+  if [ -z "${ADMIN_PASSWORD:-}" ]; then
+    printf '管理员密码（回车自动生成）：' > /dev/tty
+    read -r ADMIN_PASSWORD < /dev/tty || ADMIN_PASSWORD=""
+  fi
+  {
+    printf '\n安装汇总：域名方式=%s 域名=%s 端口=%s 管理员=%s\n' "$DOMAIN_MODE" "${DOMAIN:-无}" "$PORT" "$ADMIN_USERNAME"
+    printf '确认安装？[Y/n]：'
+  } > /dev/tty
+  read -r confirm < /dev/tty || confirm=y
+  case "$confirm" in n|N) die "已取消安装" ;; esac
+  export DOMAIN_MODE DOMAIN CF_TUNNEL_TOKEN PORT ADMIN_USERNAME ADMIN_PASSWORD
+fi
+
 if [ "$(id -u)" -ne 0 ] && [ "$SKIP_SERVICE" != "1" ]; then
   die "请用 root 运行（sudo sh install.sh）"
 fi
@@ -140,6 +189,8 @@ if [ ! -f "$ENV_FILE" ]; then
     printf 'DOMAIN=%s\n' "$(quote_env "${DOMAIN:-}")"
     printf 'DOMAIN_MODE=%s\n' "$(quote_env "${DOMAIN_MODE:-none}")"
     printf 'CF_TUNNEL_TOKEN=%s\n' "$(quote_env "${CF_TUNNEL_TOKEN:-}")"
+    printf 'NAVIGATION_MANAGED=1\n'
+    printf 'NAVIGATION_ROOT=%s\n' "$(quote_env "$INSTALL_ROOT")"
     printf 'NODE_OPTIONS=--max-old-space-size=128\n'
     printf '# 可选：R2 / Git 同步，填好后 navigation restart\n'
     printf '# R2_ACCOUNT_ID=\n# R2_ACCESS_KEY_ID=\n# R2_SECRET_ACCESS_KEY=\n'
@@ -213,6 +264,11 @@ if [ "$SKIP_SERVICE" != "1" ]; then
         "$RELEASE_DIR/deploy/navigation/navigation.service" > /etc/systemd/system/navigation.service
     systemctl daemon-reload
     systemctl enable navigation >/dev/null 2>&1 || true
+    # 后台页面升级：只允许服务用户免密执行 update 这一条命令
+    if [ -d /etc/sudoers.d ]; then
+      printf '%s ALL=(root) NOPASSWD: %s/bin/navigation update\n' "$SERVICE_USER" "$INSTALL_ROOT" > /etc/sudoers.d/navigation
+      chmod 440 /etc/sudoers.d/navigation
+    fi
   else
     log "未检测到 systemd，使用内置守护模式"
     if have crontab; then
