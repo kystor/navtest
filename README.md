@@ -15,6 +15,7 @@
 - [项目结构](#项目结构)
 - [快速开始](#快速开始)
   - [源码部署](#源码部署)
+  - [navigation 预构建包部署（LXC/KVM/容器终端）](#navigation-预构建包部署lxckvm容器终端)
   - [Docker 部署](#docker-部署)
   - [docker-compose 部署](#docker-compose-部署)
 - [配置说明](#配置说明)
@@ -160,18 +161,39 @@ npm start
 
 ---
 
+## navigation 预构建包部署（LXC/KVM/容器终端）
+
+兼容 LXC 小鸡，但不是 LXC 专用：KVM、普通 VPS、Docker 容器终端都能用同一条安装指令，
+不用 Docker 镜像、不用在机器上构建。GitHub Actions 预构建发行包发布到 Release，
+机器下载直接运行，所有文件收进 `/opt/navigation` 一个文件夹，
+`navigation update` 一键更新（成功后自动删旧版，失败自动回滚）。
+没有 systemd 的容器自动用内置守护；域名可选 CF 橙云代理、直连 HTTPS、CF 隧道（选了才下载）。
+
+```bash
+# LXC / KVM
+curl -fsSL https://github.com/kystor/navtest/releases/download/navigation-latest/install.sh | sudo sh
+# Docker 容器终端（把 /opt/navigation 挂持久卷后进容器执行）
+curl -fsSL https://github.com/kystor/navtest/releases/download/navigation-latest/install.sh | sh
+sudo navigation update --check   # 查新版
+sudo navigation update           # 更新
+```
+
+四种部署方式（Docker 镜像 / 容器终端 / LXC / KVM）完整教程见
+[deploy/navigation/README.md](deploy/navigation/README.md)。
+
+---
+
 ## Docker 部署
 
 ### 1) Docker 快速部署（推荐）
 
-> 强烈建议挂载 `database/` 与 `uploads/`，避免容器重建丢数据。
+> 持久卷只挂 `database/` 一个即可（内含数据库与 `uploads/`），避免容器重建丢数据。
 
 ```bash
 docker run -d \
   --name navtest \
   -p 3000:3000 \
   -v $(pwd)/database:/app/database \
-  -v $(pwd)/uploads:/app/uploads \
   -e NODE_ENV=production \
   -e ADMIN_USERNAME=admin \
   -e ADMIN_PASSWORD=123456 \
@@ -208,7 +230,6 @@ services:
       - SITE_TITLE=我的导航
     volumes:
       - ./database:/app/database
-      - ./uploads:/app/uploads
     restart: unless-stopped
 ```
 
@@ -238,8 +259,7 @@ docker compose up -d
 
 使用 Docker 部署时建议挂载：
 
-* `./database` → `/app/database`（SQLite 数据库持久化）
-* `./uploads` → `/app/uploads`（上传文件持久化）
+* `./database` → `/app/database`（SQLite 数据库与 `uploads/` 上传文件都在里面，只挂这一个）
 
 ---
 

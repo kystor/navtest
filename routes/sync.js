@@ -87,8 +87,8 @@ async function cleanupOldWallpapers(prefix, keepCount = 5) {
 // =================================================================
 // [模块 2] Git & SQLite 同步逻辑
 // =================================================================
-const SOURCE_FILE = process.env.DB_PATH || path.join(__dirname, '../database/nav.db');
-const BACKUP_DIR = path.join(__dirname, '../nav-backup-repo');
+const SOURCE_FILE = config.storage.dbPath;
+const BACKUP_DIR = config.storage.backupDir;
 const SQL_FILE = 'nav_data.sql';
 const WALLPAPER_URL_FILE = 'wallpaper_url.txt';
 
@@ -202,7 +202,7 @@ function startUnifiedSync(db) {
       if (bgUrl && bgUrl !== lastSyncedBgUrl && publicDomain && bgUrl.startsWith(publicDomain)) {
         const r2Key = bgUrl.replace(publicDomain + '/', '').replace(/^\//, '');
         const fileName = path.basename(r2Key);
-        const localPath = path.join(__dirname, '../database/uploads', fileName);
+        const localPath = path.join(config.storage.uploadDir, fileName);
 
         if (!fs.existsSync(localPath)) {
           console.log(`[R2] 发现新壁纸: ${fileName}, 正在拉取...`);

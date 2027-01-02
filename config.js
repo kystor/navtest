@@ -1,3 +1,5 @@
+const path = require('path');
+
 require('dotenv').config();
 
 module.exports = {
@@ -10,8 +12,9 @@ module.exports = {
     background: process.env.background || process.env.BACKGROUND || ''
   },
   storage: {
-    uploadDir: process.env.UPLOAD_DIR || '/app/database/uploads',
-    dbPath: process.env.DB_PATH || '/app/database/nav.db'
+    uploadDir: process.env.UPLOAD_DIR || path.join(__dirname, 'database', 'uploads'),
+    dbPath: process.env.DB_PATH || path.join(__dirname, 'database', 'nav.db'),
+    backupDir: process.env.NAV_BACKUP_DIR || path.join(__dirname, 'nav-backup-repo')
   },
   r2: {
     accountId:       process.env.R2_ACCOUNT_ID       || '',
@@ -21,6 +24,7 @@ module.exports = {
     publicDomain:    process.env.R2_PUBLIC_DOMAIN     || ''
   },
   server: {
+    host: process.env.HOST || '0.0.0.0',
     port: process.env.PORT || 3000,
     jwtSecret: process.env.JWT_SECRET || 'nav-item-jwt-secret-2024-secure-key'
   }

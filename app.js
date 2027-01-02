@@ -23,10 +23,21 @@ const https = require('https');
 const crypto = require('crypto');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const HOST = config.server.host;
+const PORT = config.server.port;
 const UPLOAD_DIR = config.storage.uploadDir;
 
 app.use(cors());
+
+// 健康检查：供 systemd/OpenRC 安装脚本、反向代理和外部监控使用。
+let APP_VERSION = 'dev';
+try { APP_VERSION = fs.readFileSync(path.join(__dirname, 'VERSION'), 'utf8').trim() || 'dev'; } catch (e) {}
+app.get('/healthz', (req, res) => {
+  db.get('SELECT 1 AS ok', (err) => {
+    if (err) return res.status(503).json({ status: 'error', version: APP_VERSION });
+    res.json({ status: 'ok', version: APP_VERSION });
+  });
+});
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(compression());
@@ -198,8 +209,8 @@ app.get('/api/stream', (req, res) => {
 });
 
 // 启动服务器，设置超时适应大文件上传
-const server = app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server is running at http://0.0.0.0:${PORT}`);
+const server = app.listen(PORT, HOST, () => {
+  console.log(`Server is running at http://${HOST}:${PORT}`);
   
   // 【修改点 9】：r2 替换为 syncManager
   console.log(`[R2] 同步状态: ${syncManager.isR2Enabled() ? '已启用' : '未启用 (配置 R2 环境变量即可开启)'}`);
@@ -212,3 +223,17 @@ const server = app.listen(PORT, '0.0.0.0', () => {
 server.timeout = 600000;
 server.keepAliveTimeout = 620000;
 server.headersTimeout = 630000;
+
+// LXC/systemd/OpenRC 停止服务时会发送 SIGTERM；先停止接收新连接，再关闭数据库。
+let shuttingDown = false;
+function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[shutdown] 收到 ${signal}，正在退出...`);
+  server.close(() => {
+    db.close(() => process.exit(0));
+  });
+  setTimeout(() => process.exit(1), 10000).unref();
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
