@@ -109,7 +109,7 @@ ensure_managed() {
     printf 'NAVIGATION_MANAGED=1\nNAVIGATION_ROOT="%s"\n' "$INSTALL_ROOT" >> "$ENV_FILE"
   fi
   if [ -d /etc/sudoers.d ] && id navigation >/dev/null 2>&1; then
-    printf 'navigation ALL=(root) NOPASSWD: %s/bin/navigation update\n' "$INSTALL_ROOT" > /etc/sudoers.d/navigation
+    printf 'navigation ALL=(root) NOPASSWD: %s/bin/navigation update, %s/bin/navigation restart\n' "$INSTALL_ROOT" "$INSTALL_ROOT" > /etc/sudoers.d/navigation
     chmod 440 /etc/sudoers.d/navigation
   fi
 }

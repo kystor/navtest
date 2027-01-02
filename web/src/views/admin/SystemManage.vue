@@ -18,6 +18,19 @@
       </div>
       <pre v-if="updateLog" class="update-log">{{ updateLog }}</pre>
     </div>
+    <div v-if="syncInfo && syncInfo.managed" class="system-card">
+      <strong>数据同步</strong>
+      <p class="update-ver">GitHub 存储库：{{ syncInfo.gitConfigured ? '已配置 ' + syncInfo.repoUrl : '未配置' }} · R2：{{ syncInfo.r2Configured ? '已启用 ' + syncInfo.r2Bucket : '未配置' }}</p>
+      <div class="form-group"><label>备份仓库地址</label><input v-model="syncForm.BACKUP_REPO_URL" class="input" placeholder="https://github.com/用户/nav-backup" /></div>
+      <div class="form-group"><label>GitHub Token（留空不改）</label><input v-model="syncForm.GITHUB_TOKEN" class="input" type="password" placeholder="github_pat_..." /></div>
+      <div class="form-group"><label>R2 Account ID</label><input v-model="syncForm.R2_ACCOUNT_ID" class="input" /></div>
+      <div class="form-group"><label>R2 Access Key ID（留空不改）</label><input v-model="syncForm.R2_ACCESS_KEY_ID" class="input" type="password" /></div>
+      <div class="form-group"><label>R2 Secret Access Key（留空不改）</label><input v-model="syncForm.R2_SECRET_ACCESS_KEY" class="input" type="password" /></div>
+      <div class="form-group"><label>R2 Bucket</label><input v-model="syncForm.R2_BUCKET_NAME" class="input" /></div>
+      <div class="form-group"><label>R2 公网域名</label><input v-model="syncForm.R2_PUBLIC_DOMAIN" class="input" placeholder="https://r2.example.com" /></div>
+      <button class="btn save-btn" @click="saveSync" :disabled="syncBusy">{{ syncBusy ? '保存中...' : '保存同步设置（自动重启）' }}</button>
+      <p v-if="syncMsg" class="update-msg">{{ syncMsg }}</p>
+    </div>
     <div class="system-card">
       <div class="form-group">
         <label>网站标题</label>
@@ -144,6 +157,28 @@ async function runUpdate() {
   setTimeout(() => { clearInterval(timer); updateBusy.value = false; }, 180000);
 }
 
+const syncInfo = ref(null); const syncBusy = ref(false); const syncMsg = ref('');
+const syncForm = ref({ BACKUP_REPO_URL:'', GITHUB_TOKEN:'', R2_ACCOUNT_ID:'', R2_ACCESS_KEY_ID:'', R2_SECRET_ACCESS_KEY:'', R2_BUCKET_NAME:'', R2_PUBLIC_DOMAIN:'' });
+async function loadSync() {
+  try {
+    const r = await fetch('/api/sync-settings/info', { headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') } });
+    syncInfo.value = await r.json();
+    syncForm.value.BACKUP_REPO_URL = syncInfo.value.repoUrl || '';
+    syncForm.value.R2_BUCKET_NAME = syncInfo.value.r2Bucket || '';
+    syncForm.value.R2_PUBLIC_DOMAIN = syncInfo.value.r2PublicDomain || '';
+  } catch (e) {}
+}
+async function saveSync() {
+  syncBusy.value = true; syncMsg.value = '';
+  try {
+    const r = await fetch('/api/sync-settings/save', { method:'POST', headers:{ 'Authorization':'Bearer '+localStorage.getItem('token'), 'Content-Type':'application/json' }, body: JSON.stringify(syncForm.value) });
+    const d = await r.json();
+    syncMsg.value = d.message || d.error || '已保存';
+    setTimeout(loadSync, 8000);
+  } catch (e) { syncMsg.value = '保存失败'; }
+  syncBusy.value = false;
+}
+loadSync();
 
 // 上传状态机: idle -> uploading -> success/error
 const uploadState = ref('idle'); // idle | uploading | success | error

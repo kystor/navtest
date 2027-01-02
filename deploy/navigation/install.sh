@@ -60,13 +60,43 @@ if [ -z "${DOMAIN_MODE:-}" ] && [ -r /dev/tty ] && [ "$SKIP_SERVICE" != "1" ]; t
     printf '管理员密码（回车自动生成）：' > /dev/tty
     read -r ADMIN_PASSWORD < /dev/tty || ADMIN_PASSWORD=""
   fi
+  SYNC_MODE=none
+  if [ -z "${GITHUB_TOKEN:-}" ] && [ -z "${R2_ACCOUNT_ID:-}" ]; then
+    {
+      printf '\n是否配置数据同步？\n'
+      printf ' 1) GitHub 存储库同步（数据库）\n'
+      printf ' 2) R2 同步（壁纸/上传文件）\n'
+      printf ' 3) 两个都配\n'
+      printf '请输入选项 [1-3，回车跳过]：'
+    } > /dev/tty
+    read -r sync_choice < /dev/tty || sync_choice=""
+    case "$sync_choice" in
+      1) SYNC_MODE=git ;;
+      2) SYNC_MODE=r2 ;;
+      3) SYNC_MODE=both ;;
+      *) SYNC_MODE=none ;;
+    esac
+    if [ "$SYNC_MODE" = "git" ] || [ "$SYNC_MODE" = "both" ]; then
+      printf '备份仓库地址（如 https://github.com/用户/nav-backup）：' > /dev/tty
+      read -r BACKUP_REPO_URL < /dev/tty || BACKUP_REPO_URL=""
+      printf 'GitHub Token：' > /dev/tty
+      read -r GITHUB_TOKEN < /dev/tty || GITHUB_TOKEN=""
+    fi
+    if [ "$SYNC_MODE" = "r2" ] || [ "$SYNC_MODE" = "both" ]; then
+      printf 'R2 Account ID：' > /dev/tty; read -r R2_ACCOUNT_ID < /dev/tty || R2_ACCOUNT_ID=""
+      printf 'R2 Access Key ID：' > /dev/tty; read -r R2_ACCESS_KEY_ID < /dev/tty || R2_ACCESS_KEY_ID=""
+      printf 'R2 Secret Access Key：' > /dev/tty; read -r R2_SECRET_ACCESS_KEY < /dev/tty || R2_SECRET_ACCESS_KEY=""
+      printf 'R2 Bucket 名称：' > /dev/tty; read -r R2_BUCKET_NAME < /dev/tty || R2_BUCKET_NAME=""
+      printf 'R2 公网域名（如 https://r2.example.com）：' > /dev/tty; read -r R2_PUBLIC_DOMAIN < /dev/tty || R2_PUBLIC_DOMAIN=""
+    fi
+  fi
   {
-    printf '\n安装汇总：域名方式=%s 域名=%s 端口=%s 管理员=%s\n' "$DOMAIN_MODE" "${DOMAIN:-无}" "$PORT" "$ADMIN_USERNAME"
+    printf '\n安装汇总：域名方式=%s 域名=%s 端口=%s 管理员=%s 同步=%s\n' "$DOMAIN_MODE" "${DOMAIN:-无}" "$PORT" "$ADMIN_USERNAME" "$SYNC_MODE"
     printf '确认安装？[Y/n]：'
   } > /dev/tty
   read -r confirm < /dev/tty || confirm=y
   case "$confirm" in n|N) die "已取消安装" ;; esac
-  export DOMAIN_MODE DOMAIN CF_TUNNEL_TOKEN PORT ADMIN_USERNAME ADMIN_PASSWORD
+  export DOMAIN_MODE DOMAIN CF_TUNNEL_TOKEN PORT ADMIN_USERNAME ADMIN_PASSWORD BACKUP_REPO_URL GITHUB_TOKEN R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET_NAME R2_PUBLIC_DOMAIN
 fi
 
 if [ "$(id -u)" -ne 0 ] && [ "$SKIP_SERVICE" != "1" ]; then
@@ -110,6 +140,7 @@ install_base_packages() {
   done
   # 证书包只在文件缺失时才装：小鸡上 ca-certificates 半配置时 apt 会卡死，
   # 工具齐全且证书文件在就整段跳过 apt。
+  [ -n "${GITHUB_TOKEN:-}" ] && ! have git && missing="$missing git"
   [ -s /etc/ssl/certs/ca-certificates.crt ] || missing="$missing ca-certificates"
   if [ -n "$missing" ]; then
     apt-get update
@@ -192,9 +223,14 @@ if [ ! -f "$ENV_FILE" ]; then
     printf 'NAVIGATION_MANAGED=1\n'
     printf 'NAVIGATION_ROOT=%s\n' "$(quote_env "$INSTALL_ROOT")"
     printf 'NODE_OPTIONS=--max-old-space-size=128\n'
-    printf '# 可选：R2 / Git 同步，填好后 navigation restart\n'
-    printf '# R2_ACCOUNT_ID=\n# R2_ACCESS_KEY_ID=\n# R2_SECRET_ACCESS_KEY=\n'
-    printf '# R2_BUCKET_NAME=\n# R2_PUBLIC_DOMAIN=\n# GITHUB_TOKEN=\n# BACKUP_REPO_URL=\n'
+    printf '# 数据同步（后台系统设置里也可改）\n'
+    printf 'BACKUP_REPO_URL=%s\n' "$(quote_env "${BACKUP_REPO_URL:-}")"
+    printf 'GITHUB_TOKEN=%s\n' "$(quote_env "${GITHUB_TOKEN:-}")"
+    printf 'R2_ACCOUNT_ID=%s\n' "$(quote_env "${R2_ACCOUNT_ID:-}")"
+    printf 'R2_ACCESS_KEY_ID=%s\n' "$(quote_env "${R2_ACCESS_KEY_ID:-}")"
+    printf 'R2_SECRET_ACCESS_KEY=%s\n' "$(quote_env "${R2_SECRET_ACCESS_KEY:-}")"
+    printf 'R2_BUCKET_NAME=%s\n' "$(quote_env "${R2_BUCKET_NAME:-}")"
+    printf 'R2_PUBLIC_DOMAIN=%s\n' "$(quote_env "${R2_PUBLIC_DOMAIN:-}")"
   } > "$ENV_FILE"
   chmod 600 "$ENV_FILE"
   log "已生成配置 $ENV_FILE"
@@ -266,7 +302,7 @@ if [ "$SKIP_SERVICE" != "1" ]; then
     systemctl enable navigation >/dev/null 2>&1 || true
     # 后台页面升级：只允许服务用户免密执行 update 这一条命令
     if [ -d /etc/sudoers.d ]; then
-      printf '%s ALL=(root) NOPASSWD: %s/bin/navigation update\n' "$SERVICE_USER" "$INSTALL_ROOT" > /etc/sudoers.d/navigation
+      printf '%s ALL=(root) NOPASSWD: %s/bin/navigation update, %s/bin/navigation restart\n' "$SERVICE_USER" "$INSTALL_ROOT" "$INSTALL_ROOT" > /etc/sudoers.d/navigation
       chmod 440 /etc/sudoers.d/navigation
     fi
   else
