@@ -156,19 +156,38 @@ do_update() {
   base="${NAVIGATION_BASE_URL:-https://github.com/kystor/navtest/releases/download/$tag}"
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT INT TERM
-  curl -fsSL "$base/manifest.json" -o "$tmp/manifest.json" \
+  curl -fsSL --connect-timeout 10 --max-time 60 "$base/manifest.json" -o "$tmp/manifest.json" \
     || die "下载 manifest 失败，检查网络（直连不通时需代理）"
-  fields=$(node - "$tmp/manifest.json" "$arch" <<'NODE'
-const fs = require('fs');
-const m = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-const a = (m.assets || []).find(e => e.arch === process.argv[3]);
-if (!m.version || !a || !a.name || !a.sha256) throw new Error('invalid manifest');
-process.stdout.write(m.version + '\n' + a.name + '\n' + a.sha256 + '\n');
-NODE
-  ) || die "manifest 无效或没有 $arch 包"
-  new_version=$(printf '%s\n' "$fields" | sed -n '1p')
-  asset=$(printf '%s\n' "$fields" | sed -n '2p')
-  expected_sha=$(printf '%s\n' "$fields" | sed -n '3p')
+  # 不用 node 解析 manifest：小机器进程数紧，node 建线程会挂死
+  manifest_info=$(LC_ALL=C awk -v arch="$arch" '
+    function field(s, key,    re, val) {
+      re = "\"" key "\"[[:space:]]*:[[:space:]]*\"[^\"]*\""
+      if (!match(s, re)) return ""
+      val = substr(s, RSTART, RLENGTH)
+      sub(/^[^:]*:[[:space:]]*"/, "", val); sub(/"$/, "", val)
+      return val
+    }
+    { json = json $0 " " }
+    END {
+      version = field(json, "version")
+      if (version !~ /^[A-Za-z0-9._+-]+$/) exit 1
+      if (!match(json, /"assets"[[:space:]]*:[[:space:]]*\[[^]]*\]/)) exit 1
+      assets = substr(json, RSTART, RLENGTH)
+      while (match(assets, /\{[^{}]*\}/)) {
+        obj = substr(assets, RSTART, RLENGTH)
+        assets = substr(assets, RSTART + RLENGTH)
+        if (field(obj, "arch") != arch) continue
+        if (++found > 1) exit 1
+        name = field(obj, "name"); sha = field(obj, "sha256")
+        if (name !~ /^[A-Za-z0-9][A-Za-z0-9._+-]*$/) exit 1
+        if (length(sha) != 64 || sha !~ /^[0-9a-fA-F]+$/) exit 1
+      }
+      if (found != 1) exit 1
+      print version, name, tolower(sha)
+    }' "$tmp/manifest.json") || die "manifest 无效或没有 $arch 包"
+  new_version=$(printf '%s' "$manifest_info" | cut -d' ' -f1)
+  asset=$(printf '%s' "$manifest_info" | cut -d' ' -f2)
+  expected_sha=$(printf '%s' "$manifest_info" | cut -d' ' -f3)
   case "$new_version" in *[!A-Za-z0-9._+-]*|'') die "版本号异常" ;; esac
   case "$asset" in */*|.*|'') die "包名异常" ;; esac
 
