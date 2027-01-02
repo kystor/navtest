@@ -115,6 +115,7 @@ ensure_managed() {
 }
 
 do_update() {
+  ensure_managed
   check_only=0
   tag="$DEFAULT_TAG"
   while [ "$#" -gt 0 ]; do
@@ -136,7 +137,7 @@ do_update() {
   case "$free_mb" in ''|*[!0-9]*) free_mb=0 ;; esac
   [ "$free_mb" -ge 100 ] || die "剩余磁盘只有 ${free_mb}MB，更新至少需要 100MB，请先清理"
 
-  base="${NAVIGATION_BASE_URL:-https://github.com/kystor/navigation/releases/download/$tag}"
+  base="${NAVIGATION_BASE_URL:-https://github.com/kystor/navtest/releases/download/$tag}"
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT INT TERM
   curl -fsSL "$base/manifest.json" -o "$tmp/manifest.json" \
