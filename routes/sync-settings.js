@@ -17,7 +17,11 @@ router.get('/info', auth, (req, res) => {
     repoUrl: process.env.BACKUP_REPO_URL || '',
     r2Configured: !!(process.env.R2_ACCOUNT_ID && process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY && process.env.R2_BUCKET_NAME),
     r2Bucket: process.env.R2_BUCKET_NAME || '',
-    r2PublicDomain: process.env.R2_PUBLIC_DOMAIN || ''
+    r2PublicDomain: process.env.R2_PUBLIC_DOMAIN || '',
+    r2AccountId: process.env.R2_ACCOUNT_ID || '',
+    hasGithubToken: !!process.env.GITHUB_TOKEN,
+    hasR2AccessKey: !!process.env.R2_ACCESS_KEY_ID,
+    hasR2Secret: !!process.env.R2_SECRET_ACCESS_KEY
   });
 });
 

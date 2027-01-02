@@ -22,10 +22,10 @@
       <strong>数据同步</strong>
       <p class="update-ver">GitHub 存储库：{{ syncInfo.gitConfigured ? '已配置 ' + syncInfo.repoUrl : '未配置' }} · R2：{{ syncInfo.r2Configured ? '已启用 ' + syncInfo.r2Bucket : '未配置' }}</p>
       <div class="form-group"><label>备份仓库地址</label><input v-model="syncForm.BACKUP_REPO_URL" class="input" placeholder="https://github.com/用户/nav-backup" /></div>
-      <div class="form-group"><label>GitHub Token（留空不改）</label><input v-model="syncForm.GITHUB_TOKEN" class="input" type="password" placeholder="github_pat_..." /></div>
+      <div class="form-group"><label>GitHub Token（留空不改）</label><input v-model="syncForm.GITHUB_TOKEN" class="input" type="password" :placeholder="syncInfo.hasGithubToken ? '已配置，留空不改' : 'github_pat_...'" /></div>
       <div class="form-group"><label>R2 Account ID</label><input v-model="syncForm.R2_ACCOUNT_ID" class="input" /></div>
-      <div class="form-group"><label>R2 Access Key ID（留空不改）</label><input v-model="syncForm.R2_ACCESS_KEY_ID" class="input" type="password" /></div>
-      <div class="form-group"><label>R2 Secret Access Key（留空不改）</label><input v-model="syncForm.R2_SECRET_ACCESS_KEY" class="input" type="password" /></div>
+      <div class="form-group"><label>R2 Access Key ID（留空不改）</label><input v-model="syncForm.R2_ACCESS_KEY_ID" class="input" type="password" :placeholder="syncInfo.hasR2AccessKey ? '已配置，留空不改' : ''" /></div>
+      <div class="form-group"><label>R2 Secret Access Key（留空不改）</label><input v-model="syncForm.R2_SECRET_ACCESS_KEY" class="input" type="password" :placeholder="syncInfo.hasR2Secret ? '已配置，留空不改' : ''" /></div>
       <div class="form-group"><label>R2 Bucket</label><input v-model="syncForm.R2_BUCKET_NAME" class="input" /></div>
       <div class="form-group"><label>R2 公网域名</label><input v-model="syncForm.R2_PUBLIC_DOMAIN" class="input" placeholder="https://r2.example.com" /></div>
       <button class="btn save-btn" @click="saveSync" :disabled="syncBusy">{{ syncBusy ? '保存中...' : '保存同步设置（自动重启）' }}</button>
@@ -164,6 +164,7 @@ async function loadSync() {
     const r = await fetch('/api/sync-settings/info', { headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') } });
     syncInfo.value = await r.json();
     syncForm.value.BACKUP_REPO_URL = syncInfo.value.repoUrl || '';
+    syncForm.value.R2_ACCOUNT_ID = syncInfo.value.r2AccountId || '';
     syncForm.value.R2_BUCKET_NAME = syncInfo.value.r2Bucket || '';
     syncForm.value.R2_PUBLIC_DOMAIN = syncInfo.value.r2PublicDomain || '';
   } catch (e) {}
