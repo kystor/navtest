@@ -1,0 +1,166 @@
+name: Build navigation release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'app.js'
+      - 'config.js'
+      - 'db.js'
+      - 'routes/**'
+      - 'web/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'deploy/navigation/**'
+      - '.github/workflows/navigation-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: navigation-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+
+      - name: Determine version
+        id: version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            version="${GITHUB_REF_NAME}"
+          else
+            version="$(date -u +'%Y.%m.%d')-${GITHUB_SHA::7}"
+          fi
+          echo "value=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Build frontend
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Install backend production deps
+        env:
+          npm_config_build_from_source: 'false'
+        run: npm ci --omit=dev --no-audit --no-fund
+
+      - name: Smoke test backend
+        shell: bash
+        run: |
+          mkdir -p /tmp/navigation-smoke/uploads
+          HOST=127.0.0.1 PORT=3217 \
+          DB_PATH=/tmp/navigation-smoke/nav.db \
+          UPLOAD_DIR=/tmp/navigation-smoke/uploads \
+          node app.js > /tmp/navigation-smoke.log 2>&1 &
+          pid=$!
+          trap 'kill $pid || true' EXIT
+          for i in $(seq 1 20); do
+            curl -fsS http://127.0.0.1:3217/healthz && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3217/healthz
+          curl -fsS http://127.0.0.1:3217/api/config > /dev/null
+
+      - name: Package
+        run: sh deploy/navigation/package.sh "${{ matrix.arch }}" "${{ steps.version.outputs.value }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: navigation-${{ matrix.arch }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish release
+    needs: build
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: navigation-*
+          path: dist
+          merge-multiple: true
+
+      - name: Manifest and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 版本号从包内 VERSION 读取，避免与 build 作业跨天不一致
+          version=$(tar -xzOf dist/navigation-linux-x64.tar.gz VERSION | tr -d '[:space:]')
+          python3 - "$version" "$GITHUB_SHA" <<'PY'
+          import datetime, hashlib, json, pathlib, sys
+          version, commit = sys.argv[1:3]
+          assets = []
+          for path in sorted(pathlib.Path('dist').glob('*.tar.gz')):
+              assets.append({
+                  'name': path.name,
+                  'arch': 'arm64' if 'arm64' in path.name else 'x64',
+                  'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
+                  'size': path.stat().st_size,
+              })
+          assert len(assets) == 2, assets
+          manifest = {
+              'version': version,
+              'commit': commit,
+              'built_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+              'assets': assets,
+          }
+          pathlib.Path('dist/manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+          print(json.dumps(manifest, indent=2))
+          PY
+          (cd dist && sha256sum ./*.tar.gz > checksums.txt)
+          cp deploy/navigation/install.sh dist/install.sh
+          ls -lh dist
+
+      - name: Publish rolling navigation-latest
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view navigation-latest >/dev/null 2>&1; then
+            gh release upload navigation-latest dist/*.tar.gz dist/manifest.json dist/checksums.txt dist/install.sh --clobber
+            gh release edit navigation-latest --notes "Rolling navigation build from main at ${GITHUB_SHA}."
+          else
+            gh release create navigation-latest dist/*.tar.gz dist/manifest.json dist/checksums.txt dist/install.sh \
+              --title 'navigation rolling build' \
+              --notes "Rolling navigation build from main at ${GITHUB_SHA}." \
+              --prerelease --target main
+          fi
+
+      - name: Publish tagged release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "${GITHUB_REF_NAME}" dist/*.tar.gz dist/manifest.json dist/checksums.txt dist/install.sh \
+            --title "${GITHUB_REF_NAME}" --generate-notes
