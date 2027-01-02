@@ -70,7 +70,7 @@ stop_service() {
   sleep 1
 }
 restart_service() {
-  if has_systemd; then systemctl restart navigation; return; fi
+  if has_systemd; then systemctl restart navigation; ensure_tunnel; return; fi
   # 守护模式：只重启 app，daemon 会自动拉起；daemon 不在则整体启动
   if pid_alive "$INSTALL_ROOT/run/daemon.pid"; then
     if pid_alive "$INSTALL_ROOT/run/app.pid"; then kill "$(cat "$INSTALL_ROOT/run/app.pid")" 2>/dev/null || true; fi
@@ -78,6 +78,7 @@ restart_service() {
   else
     start_service
   fi
+  ensure_tunnel
 }
 health_check() {
   port=$(read_env_value PORT 3000)
@@ -240,31 +241,83 @@ do_backup() {
   fi
 }
 
+ensure_cloudflared() {
+  bin="$INSTALL_ROOT/bin/cloudflared"
+  [ -x "$bin" ] && return 0
+  case "$(uname -m)" in
+    x86_64|amd64) cf_arch=amd64 ;;
+    aarch64|arm64) cf_arch=arm64 ;;
+    *) log "不支持的架构，无法下载 cloudflared"; return 1 ;;
+  esac
+  log "下载 cloudflared（仅隧道模式需要）..."
+  mkdir -p "$INSTALL_ROOT/bin"
+  curl -fL "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-$cf_arch" -o "$bin.tmp" || return 1
+  chmod 755 "$bin.tmp"; mv "$bin.tmp" "$bin"
+}
+
+ensure_tunnel() {
+  # DOMAIN_MODE=tunnel 时确保隧道在跑：systemd 注册自启服务，否则 nohup 拉起
+  [ "$(read_env_value DOMAIN_MODE none)" = "tunnel" ] || return 0
+  token=$(read_env_value CF_TUNNEL_TOKEN "")
+  [ -n "$token" ] || return 0
+  ensure_cloudflared || { log "cloudflared 不可用，隧道未启动"; return 0; }
+  bin="$INSTALL_ROOT/bin/cloudflared"
+  if has_systemd; then
+    if systemctl is-active --quiet navigation-tunnel 2>/dev/null; then
+      systemctl enable navigation-tunnel >/dev/null 2>&1 || true
+      return 0
+    fi
+    cat > /etc/systemd/system/navigation-tunnel.service <<UNIT
+[Unit]
+Description=Navigation Cloudflare Tunnel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=navigation
+EnvironmentFile=$ENV_FILE
+ExecStart=$bin tunnel --no-autoupdate run --token \${CF_TUNNEL_TOKEN}
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+    systemctl daemon-reload 2>/dev/null || true
+    # 清掉旧 nohup 隧道避免重复
+    pf="$INSTALL_ROOT/run/cloudflared.pid"
+    if pid_alive "$pf"; then kill "$(cat "$pf")" 2>/dev/null || true; rm -f "$pf"; fi
+    if systemctl enable --now navigation-tunnel >/dev/null 2>&1; then
+      log "CF 隧道已启动（systemd 自启）"
+    else
+      log "CF 隧道启动失败，看 journalctl -u navigation-tunnel"
+    fi
+    return 0
+  fi
+  pf="$INSTALL_ROOT/run/cloudflared.pid"
+  pid_alive "$pf" && return 0
+  mkdir -p "$INSTALL_ROOT/logs" "$INSTALL_ROOT/run"
+  nohup "$bin" tunnel --no-autoupdate run --token "$token" >> "$INSTALL_ROOT/logs/cloudflared.log" 2>&1 &
+  printf '%s
+' "$!" > "$pf"
+  log "CF 隧道已启动"
+}
+
 do_tunnel() {
   action="${1:-}"
   case "$action" in
     on)
       token=$(read_env_value CF_TUNNEL_TOKEN "")
       [ -n "$token" ] || die "先在 $ENV_FILE 填 CF_TUNNEL_TOKEN"
-      bin="$INSTALL_ROOT/bin/cloudflared"
-      if [ ! -x "$bin" ]; then
-        case "$(uname -m)" in
-          x86_64|amd64) cf_arch=amd64 ;;
-          aarch64|arm64) cf_arch=arm64 ;;
-          *) die "不支持的架构" ;;
-        esac
-        log "下载 cloudflared（仅隧道模式需要）..."
-        mkdir -p "$INSTALL_ROOT/bin"
-        curl -fL "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-$cf_arch" -o "$bin.tmp" || die "cloudflared 下载失败"
-        chmod 755 "$bin.tmp"; mv "$bin.tmp" "$bin"
-      fi
-      if pid_alive "$INSTALL_ROOT/run/cloudflared.pid"; then log "隧道已在运行"; return 0; fi
-      mkdir -p "$INSTALL_ROOT/logs" "$INSTALL_ROOT/run"
-      nohup "$bin" tunnel --no-autoupdate run --token "$token" >> "$INSTALL_ROOT/logs/cloudflared.log" 2>&1 &
-      printf '%s\n' "$!" > "$INSTALL_ROOT/run/cloudflared.pid"
-      log "CF 隧道已启动"
+      ensure_tunnel
       ;;
     off)
+      if has_systemd; then
+        systemctl disable --now navigation-tunnel >/dev/null 2>&1 || true
+        rm -f /etc/systemd/system/navigation-tunnel.service
+        systemctl daemon-reload 2>/dev/null || true
+      fi
       pf="$INSTALL_ROOT/run/cloudflared.pid"
       if pid_alive "$pf"; then kill "$(cat "$pf")" 2>/dev/null || true; fi
       rm -f "$pf"
